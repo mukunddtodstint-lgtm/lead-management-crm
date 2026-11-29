@@ -18,6 +18,7 @@ const app = express();
 // Allowed frontend origins
 const allowedOrigins = [
   "http://localhost:5173",
+  "http://localhost:5174",
   "https://lead-management-crm-five.vercel.app"
 ];
 
@@ -49,6 +50,7 @@ app.use(
 
 // Middleware
 app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 
 // Backend Health Check
 app.get("/", (req, res) => {
