@@ -1,3 +1,4 @@
+
 const Lead = require("../models/Lead");
 const User = require("../models/user");
 const Company = require("../models/company");
@@ -24,6 +25,18 @@ const defaultLeadFieldSettings = {
 
 const escapeRegex = (value) =>
   String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// ==========================================
+// HELPER: VALIDATE LEAD IDS
+// ==========================================
+
+const validateLeadIds = (leadIds) => {
+  return (
+    Array.isArray(leadIds) &&
+    leadIds.length > 0 &&
+    leadIds.every((id) => mongoose.Types.ObjectId.isValid(id))
+  );
+};
 
 // ==========================================
 // HELPER: GET LATEST IMPORT BATCH
@@ -91,6 +104,19 @@ const filterLeadFields = (lead, settings) => {
 };
 
 // ==========================================
+// HELPER: FIND ACTIVE SALES EXECUTIVE
+// ==========================================
+
+const findActiveExecutive = async (employeeId, companyId) => {
+  return User.findOne({
+    employeeId: employeeId.trim().toUpperCase(),
+    companyId,
+    role: "sales",
+    status: "active",
+  });
+};
+
+// ==========================================
 // 1. SALES MANAGER: GET COMPANY LEADS
 // ==========================================
 
@@ -116,6 +142,21 @@ const getCompanyLeads = async (req, res) => {
     ];
 
     if (status) {
+      const allowedStatuses = [
+        "new",
+        "qualified",
+        "not_qualified",
+        "not_connected",
+        "converted",
+      ];
+
+      if (!allowedStatuses.includes(status)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid lead status filter.",
+        });
+      }
+
       conditions.push({ status });
     }
 
@@ -165,7 +206,7 @@ const getCompanyLeads = async (req, res) => {
 };
 
 // ==========================================
-// 2. SALES MANAGER: ASSIGN LEADS
+// 2. SALES MANAGER: ASSIGN UNASSIGNED LEADS
 // ==========================================
 
 const assignLeads = async (req, res) => {
@@ -173,10 +214,9 @@ const assignLeads = async (req, res) => {
     const { leadIds, employeeId } = req.body;
 
     if (
-      !Array.isArray(leadIds) ||
-      leadIds.length === 0 ||
-      !employeeId ||
-      typeof employeeId !== "string"
+      !validateLeadIds(leadIds) ||
+      typeof employeeId !== "string" ||
+      !employeeId.trim()
     ) {
       return res.status(400).json({
         success: false,
@@ -184,23 +224,10 @@ const assignLeads = async (req, res) => {
       });
     }
 
-    if (
-      !leadIds.every((id) =>
-        mongoose.Types.ObjectId.isValid(id)
-      )
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid lead ID provided.",
-      });
-    }
-
-    const executive = await User.findOne({
-      employeeId: employeeId.trim().toUpperCase(),
-      companyId: req.user.companyId,
-      role: "sales",
-      status: "active",
-    });
+    const executive = await findActiveExecutive(
+      employeeId,
+      req.user.companyId
+    );
 
     if (!executive) {
       return res.status(404).json({
@@ -234,7 +261,7 @@ const assignLeads = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: `${result.modifiedCount} latest batch leads assigned successfully.`,
+      message: `${result.modifiedCount} leads assigned successfully.`,
       assignedCount: result.modifiedCount,
       skippedCount: leadIds.length - result.modifiedCount,
     });
@@ -249,7 +276,131 @@ const assignLeads = async (req, res) => {
 };
 
 // ==========================================
-// 3. SALES EXECUTIVE: GET MY LEADS
+// 3. SALES MANAGER: UNASSIGN LEADS
+// ==========================================
+
+const unassignLeads = async (req, res) => {
+  try {
+    const { leadIds } = req.body;
+
+    if (!validateLeadIds(leadIds)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please select valid leads to unassign.",
+      });
+    }
+
+    const latestBatchFilter = await getLatestBatchFilter(
+      req.user.companyId
+    );
+
+    const result = await Lead.updateMany(
+      {
+        $and: [
+          {
+            _id: { $in: leadIds },
+            companyId: req.user.companyId,
+            assignedTo: { $ne: null },
+          },
+          latestBatchFilter,
+        ],
+      },
+      {
+        $set: {
+          assignedTo: null,
+          assignedAt: null,
+        },
+      }
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: `${result.modifiedCount} leads unassigned successfully.`,
+      unassignedCount: result.modifiedCount,
+      skippedCount: leadIds.length - result.modifiedCount,
+    });
+  } catch (error) {
+    console.error("Unassign Leads Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to unassign leads.",
+    });
+  }
+};
+
+// ==========================================
+// 4. SALES MANAGER: REASSIGN LEADS
+// ==========================================
+
+const reassignLeads = async (req, res) => {
+  try {
+    const { leadIds, employeeId } = req.body;
+
+    if (
+      !validateLeadIds(leadIds) ||
+      typeof employeeId !== "string" ||
+      !employeeId.trim()
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Please select leads and a Sales Executive.",
+      });
+    }
+
+    const executive = await findActiveExecutive(
+      employeeId,
+      req.user.companyId
+    );
+
+    if (!executive) {
+      return res.status(404).json({
+        success: false,
+        message: "Active Sales Executive not found in your company.",
+      });
+    }
+
+    const latestBatchFilter = await getLatestBatchFilter(
+      req.user.companyId
+    );
+
+    const result = await Lead.updateMany(
+      {
+        $and: [
+          {
+            _id: { $in: leadIds },
+            companyId: req.user.companyId,
+            assignedTo: { $ne: null },
+          },
+          latestBatchFilter,
+        ],
+      },
+      {
+        $set: {
+          assignedTo: executive._id,
+          assignedAt: new Date(),
+        },
+      }
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: `${result.modifiedCount} leads reassigned successfully.`,
+      reassignedCount: result.modifiedCount,
+      skippedCount: leadIds.length - result.modifiedCount,
+    });
+  } catch (error) {
+    console.error("Reassign Leads Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to reassign leads.",
+    });
+  }
+};
+
+// ==========================================
+// 5. SALES EXECUTIVE: GET MY LEADS
 // ==========================================
 
 const getMyLeads = async (req, res) => {
@@ -274,6 +425,21 @@ const getMyLeads = async (req, res) => {
     };
 
     if (status) {
+      const allowedStatuses = [
+        "new",
+        "qualified",
+        "not_qualified",
+        "not_connected",
+        "converted",
+      ];
+
+      if (!allowedStatuses.includes(status)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid lead status filter.",
+        });
+      }
+
       filter.status = status;
     }
 
@@ -330,20 +496,59 @@ const getMyLeads = async (req, res) => {
 };
 
 // ==========================================
-// 4. SALES EXECUTIVE: UPDATE ASSIGNED LEAD
+// 6. SALES EXECUTIVE: GET LEAD STATISTICS
+// ==========================================
+
+const getMyLeadStats = async (req, res) => {
+  try {
+    const baseFilter = {
+      companyId: req.user.companyId,
+      assignedTo: req.user.userId,
+    };
+
+    const [totalAssigned, usedLeads] = await Promise.all([
+      Lead.countDocuments(baseFilter),
+
+      Lead.countDocuments({
+        ...baseFilter,
+        $or: [
+          { firstWorkedAt: { $ne: null } },
+          { "activityHistory.0": { $exists: true } },
+        ],
+      }),
+    ]);
+
+    const remainingLeads = Math.max(
+      0,
+      totalAssigned - usedLeads
+    );
+
+    return res.status(200).json({
+      success: true,
+      stats: {
+        totalAssigned,
+        usedLeads,
+        remainingLeads,
+      },
+    });
+  } catch (error) {
+    console.error("Get My Lead Stats Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to fetch lead statistics.",
+    });
+  }
+};
+
+// ==========================================
+// 7. SALES EXECUTIVE: UPDATE ASSIGNED LEAD
 // ==========================================
 
 const updateMyLead = async (req, res) => {
   try {
-    console.log("========== LEAD UPDATE DEBUG ==========");
-    console.log("Lead ID:", req.params.id);
-    console.log("Request Body:", JSON.stringify(req.body, null, 2));
-    console.log("Received Status:", req.body?.status);
-    console.log("=======================================");
-
     const { id } = req.params;
 
-    // Validate lead ID
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({
         success: false,
@@ -351,7 +556,6 @@ const updateMyLead = async (req, res) => {
       });
     }
 
-    // Normalize status
     const rawStatus = String(req.body?.status || "")
       .trim()
       .toLowerCase()
@@ -376,7 +580,6 @@ const updateMyLead = async (req, res) => {
 
     const status = rawStatus;
 
-    // Validate remarks
     const remarks = String(
       req.body?.remarks ??
       req.body?.remark ??
@@ -391,7 +594,6 @@ const updateMyLead = async (req, res) => {
       });
     }
 
-    // Get follow-up date
     const rawFollowUpDate =
       req.body?.nextFollowUpDate ??
       req.body?.nextFollowupDate ??
@@ -407,12 +609,10 @@ const updateMyLead = async (req, res) => {
         return res.status(400).json({
           success: false,
           message: "Invalid next follow-up date.",
-          receivedDate: rawFollowUpDate,
         });
       }
     }
 
-    // Find lead belonging to logged-in executive
     const lead = await Lead.findOne({
       _id: id,
       companyId: req.user.companyId,
@@ -428,12 +628,16 @@ const updateMyLead = async (req, res) => {
 
     const now = new Date();
 
-    // Update lead fields
+    // Set only once: first successful work on this lead
+    if (!lead.firstWorkedAt) {
+      lead.firstWorkedAt = now;
+    }
+
+    // Update current lead details
     lead.status = status;
     lead.remarks = remarks;
     lead.nextFollowUpDate = followUpDate;
 
-    // Manage conversion date
     if (status === "converted") {
       if (!lead.convertedAt) {
         lead.convertedAt = now;
@@ -442,12 +646,11 @@ const updateMyLead = async (req, res) => {
       lead.convertedAt = null;
     }
 
-    // Initialize activity history if missing
     if (!Array.isArray(lead.activityHistory)) {
       lead.activityHistory = [];
     }
 
-    // Save activity history
+    // Save every update in activity history
     lead.activityHistory.push({
       status,
       remarks,
@@ -456,17 +659,13 @@ const updateMyLead = async (req, res) => {
       updatedAt: now,
     });
 
-    // Save updated lead
     await lead.save();
 
-    // Apply company field settings
     const settings = await getCompanyFieldSettings(
       req.user.companyId
     );
 
     const updatedLead = filterLeadFields(lead, settings);
-
-    console.log("Lead updated successfully:", lead._id);
 
     return res.status(200).json({
       success: true,
@@ -500,7 +699,7 @@ const updateMyLead = async (req, res) => {
 };
 
 // ==========================================
-// 5. SALES MANAGER: GET LEAD ACTIVITY HISTORY
+// 8. SALES MANAGER: GET LEAD ACTIVITY HISTORY
 // ==========================================
 
 const getLeadHistory = async (req, res) => {
@@ -539,6 +738,7 @@ const getLeadHistory = async (req, res) => {
         remarks: lead.remarks,
         nextFollowUpDate: lead.nextFollowUpDate,
         convertedAt: lead.convertedAt,
+        firstWorkedAt: lead.firstWorkedAt,
         activityHistory: lead.activityHistory || [],
       },
     });
@@ -559,7 +759,10 @@ const getLeadHistory = async (req, res) => {
 module.exports = {
   getCompanyLeads,
   assignLeads,
+  unassignLeads,
+  reassignLeads,
   getMyLeads,
+  getMyLeadStats,
   updateMyLead,
   getLeadHistory,
 };

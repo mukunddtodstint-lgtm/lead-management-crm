@@ -14,13 +14,11 @@ function AllLeads() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  // Activity History States
   const [selectedLead, setSelectedLead] = useState(null);
   const [activityHistory, setActivityHistory] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState("");
 
-  // Fetch Leads
   const fetchLeads = async (
     currentPage = page,
     searchValue = search,
@@ -58,40 +56,38 @@ function AllLeads() {
     fetchLeads(page, search, status);
   }, [page, status]);
 
-  // Search Leads
   const handleSearch = (e) => {
     e.preventDefault();
     setPage(1);
     fetchLeads(1, search, status);
   };
 
-  // Refresh Leads
   const handleRefresh = () => {
     fetchLeads(page, search, status);
   };
 
-  // Change Status Filter
   const handleStatusChange = (value) => {
     setStatus(value);
     setPage(1);
   };
 
-  // Status Badge
   const getStatusClass = (leadStatus) => {
     const value = leadStatus || "new";
     return `lead-status-badge status-${value}`;
   };
-const getStatusLabel = (value) => {
-  const labels = {
-    new: "New",
-    qualified: "Qualified",
-    not_qualified: "Not Qualified",
-    not_connected: "Not Connected",
+
+  const getStatusLabel = (value) => {
+    const labels = {
+      new: "New",
+      qualified: "Qualified",
+      not_qualified: "Not Qualified",
+      not_connected: "Not Connected",
+      converted: "Converted",
+    };
+
+    return labels[value] || value || "New";
   };
 
-  return labels[value] || value || "New";
-};
-  // Open Lead Activity History
   const handleViewHistory = async (lead) => {
     try {
       setSelectedLead(lead);
@@ -115,7 +111,6 @@ const getStatusLabel = (value) => {
     }
   };
 
-  // Format Date
   const formatDate = (date) => {
     if (!date) return "-";
 
@@ -131,13 +126,10 @@ const getStatusLabel = (value) => {
   return (
     <div className="all-leads-page">
 
-      {/* Page Header */}
       <div className="all-leads-header">
         <div>
           <h2>All Leads</h2>
-          <p>
-            Manage and monitor all your company's leads.
-          </p>
+          <p>Manage and monitor all your company's leads.</p>
         </div>
 
         <div className="all-leads-total">
@@ -146,7 +138,6 @@ const getStatusLabel = (value) => {
         </div>
       </div>
 
-      {/* Search and Filters */}
       <form
         onSubmit={handleSearch}
         className="all-leads-toolbar"
@@ -172,6 +163,7 @@ const getStatusLabel = (value) => {
           <option value="qualified">Qualified</option>
           <option value="not_qualified">Not Qualified</option>
           <option value="not_connected">Not Connected</option>
+          <option value="converted">Converted</option>
         </select>
 
         <button
@@ -188,9 +180,7 @@ const getStatusLabel = (value) => {
         <div className="all-leads-error">{error}</div>
       )}
 
-      {/* Leads Table */}
       <div className="all-leads-table-card">
-
         <div className="all-leads-table-wrapper">
           <table>
             <thead>
@@ -220,17 +210,9 @@ const getStatusLabel = (value) => {
                       {lead.leadData?.full_name || "-"}
                     </td>
 
-                    <td>
-                      {lead.leadData?.phone_number || "-"}
-                    </td>
-
-                    <td>
-                      {lead.leadData?.email || "-"}
-                    </td>
-
-                    <td>
-                      {lead.leadData?.city || "-"}
-                    </td>
+                    <td>{lead.leadData?.phone_number || "-"}</td>
+                    <td>{lead.leadData?.email || "-"}</td>
+                    <td>{lead.leadData?.city || "-"}</td>
 
                     <td>
                       <span className="lead-source-badge">
@@ -240,7 +222,7 @@ const getStatusLabel = (value) => {
 
                     <td>
                       <span className={getStatusClass(lead.status)}>
-                        {(lead.status || "new").replaceAll("_", " ")}
+                        {getStatusLabel(lead.status)}
                       </span>
                     </td>
 
@@ -279,7 +261,6 @@ const getStatusLabel = (value) => {
           </table>
         </div>
 
-        {/* Pagination */}
         <div className="all-leads-pagination">
           <button
             disabled={page <= 1 || loading}
@@ -301,7 +282,6 @@ const getStatusLabel = (value) => {
         </div>
       </div>
 
-      {/* Activity History Modal */}
       {selectedLead && (
         <div
           className="history-modal-overlay"
@@ -339,7 +319,7 @@ const getStatusLabel = (value) => {
               <div>
                 <span>Current Status</span>
                 <strong>
-                  {(selectedLead.status || "new").replaceAll("_", " ")}
+                  {getStatusLabel(selectedLead.status)}
                 </strong>
               </div>
 
@@ -374,15 +354,11 @@ const getStatusLabel = (value) => {
 
                       <div className="history-item-card">
                         <div className="history-item-top">
-                          <span
-                            className={getStatusClass(activity.status)}
-                          >
+                          <span className={getStatusClass(activity.status)}>
                             {getStatusLabel(activity.status)}
                           </span>
 
-                          <small>
-                            {formatDate(activity.updatedAt)}
-                          </small>
+                          <small>{formatDate(activity.updatedAt)}</small>
                         </div>
 
                         <p>
@@ -420,7 +396,6 @@ const getStatusLabel = (value) => {
                 </div>
               )}
             </div>
-
           </div>
         </div>
       )}

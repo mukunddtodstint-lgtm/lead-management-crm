@@ -87,5 +87,6 @@ app.use("/api/google-sheets/sheets", googleSheetRoutes);
 app.use("/api/leads", leadRoutes);
 app.use("/api/sales-targets", salesTargetRoutes);
 app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/leads", require("./routes/leadRoutes"));
 
 module.exports = app;

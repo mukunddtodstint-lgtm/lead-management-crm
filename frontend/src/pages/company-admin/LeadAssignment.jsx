@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-import { Search, RefreshCw, Users } from "lucide-react";
+import { Search, RefreshCw, Users, UserMinus, UserRoundCog } from "lucide-react";
 import api from "../../services/api";
 import "./LeadAssignment.css";
 
@@ -8,6 +8,7 @@ function LeadAssignment() {
   const [leads, setLeads] = useState([]);
   const [executives, setExecutives] = useState([]);
   const [selectedLeads, setSelectedLeads] = useState([]);
+  const [selectionMode, setSelectionMode] = useState("");
   const [employeeId, setEmployeeId] = useState("");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
@@ -64,42 +65,82 @@ function LeadAssignment() {
     fetchExecutives();
   }, []);
 
-  const toggleLead = (id) => {
-    setSelectedLeads((previous) =>
-      previous.includes(id)
-        ? previous.filter((item) => item !== id)
-        : [...previous, id]
-    );
+  const clearSelection = () => {
+    setSelectedLeads([]);
+    setSelectionMode("");
+  };
+
+  const toggleLead = (lead) => {
+    const id = lead._id;
+    const mode = lead.assignedTo ? "assigned" : "unassigned";
+
+    if (selectedLeads.includes(id)) {
+      const remaining = selectedLeads.filter(
+        (item) => item !== id
+      );
+
+      setSelectedLeads(remaining);
+
+      if (remaining.length === 0) {
+        setSelectionMode("");
+      }
+
+      return;
+    }
+
+    if (selectionMode && selectionMode !== mode) {
+      setMessage(
+        `Please select only ${selectionMode} leads at a time.`
+      );
+      return;
+    }
+
+    setMessage("");
+    setSelectionMode(mode);
+    setSelectedLeads((previous) => [...previous, id]);
   };
 
   const toggleAll = () => {
-    const unassignedLeads = leads.filter(
-      (lead) => !lead.assignedTo
+    const mode =
+      selectionMode ||
+      (leads.some((lead) => !lead.assignedTo)
+        ? "unassigned"
+        : "assigned");
+
+    const eligibleLeads = leads.filter((lead) =>
+      mode === "assigned"
+        ? Boolean(lead.assignedTo)
+        : !lead.assignedTo
     );
 
     const allSelected =
-      unassignedLeads.length > 0 &&
-      unassignedLeads.every((lead) =>
+      eligibleLeads.length > 0 &&
+      eligibleLeads.every((lead) =>
         selectedLeads.includes(lead._id)
       );
 
     if (allSelected) {
-      setSelectedLeads((previous) =>
-        previous.filter(
-          (id) =>
-            !unassignedLeads.some(
-              (lead) => lead._id === id
-            )
-        )
+      const remaining = selectedLeads.filter(
+        (id) =>
+          !eligibleLeads.some((lead) => lead._id === id)
       );
+
+      setSelectedLeads(remaining);
+
+      if (remaining.length === 0) {
+        setSelectionMode("");
+      }
     } else {
+      setSelectionMode(mode);
       setSelectedLeads((previous) => [
         ...new Set([
           ...previous,
-          ...unassignedLeads.map((lead) => lead._id),
+          ...eligibleLeads.map((lead) => lead._id),
         ]),
       ]);
     }
+
+    setMessage("");
   };
 
   const handleSearch = async (e) => {
@@ -120,7 +161,7 @@ function LeadAssignment() {
       setPage(1);
       setLeads(response.data.leads || []);
       setTotalPages(response.data.totalPages || 1);
-      setSelectedLeads([]);
+      clearSelection();
     } catch (error) {
       console.error("Search Leads Error:", error);
       setMessage("Unable to search leads.");
@@ -131,9 +172,12 @@ function LeadAssignment() {
 
   const handleAssign = async () => {
     if (!selectedLeads.length || !employeeId) {
-      setMessage(
-        "Please select leads and a Sales Executive."
-      );
+      setMessage("Please select leads and a Sales Executive.");
+      return;
+    }
+
+    if (selectionMode !== "unassigned") {
+      setMessage("Please select only unassigned leads to assign.");
       return;
     }
 
@@ -146,12 +190,11 @@ function LeadAssignment() {
         employeeId,
       });
 
-      setMessage(response.data.message);
-      setSelectedLeads([]);
+      setMessage(response.data.message || "Leads assigned successfully.");
+      clearSelection();
       await fetchLeads();
     } catch (error) {
       console.error("Assign Leads Error:", error);
-
       setMessage(
         error.response?.data?.message ||
         "Unable to assign leads."
@@ -161,6 +204,86 @@ function LeadAssignment() {
     }
   };
 
+  const handleUnassign = async () => {
+    if (!selectedLeads.length || selectionMode !== "assigned") {
+      setMessage("Please select assigned leads to unassign.");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Are you sure you want to unassign ${selectedLeads.length} leads?`
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setAssigning(true);
+      setMessage("");
+
+      const response = await api.patch("/leads/unassign", {
+        leadIds: selectedLeads,
+      });
+
+      setMessage(response.data.message || "Leads unassigned successfully.");
+      clearSelection();
+      await fetchLeads();
+    } catch (error) {
+      console.error("Unassign Leads Error:", error);
+      setMessage(
+        error.response?.data?.message ||
+        "Unable to unassign leads."
+      );
+    } finally {
+      setAssigning(false);
+    }
+  };
+
+  const handleReassign = async () => {
+    if (!selectedLeads.length || !employeeId) {
+      setMessage("Please select assigned leads and a Sales Executive.");
+      return;
+    }
+
+    if (selectionMode !== "assigned") {
+      setMessage("Please select only assigned leads to reassign.");
+      return;
+    }
+
+    try {
+      setAssigning(true);
+      setMessage("");
+
+      const response = await api.patch("/leads/reassign", {
+        leadIds: selectedLeads,
+        employeeId,
+      });
+
+      setMessage(response.data.message || "Leads reassigned successfully.");
+      clearSelection();
+      await fetchLeads();
+    } catch (error) {
+      console.error("Reassign Leads Error:", error);
+      setMessage(
+        error.response?.data?.message ||
+        "Unable to reassign leads."
+      );
+    } finally {
+      setAssigning(false);
+    }
+  };
+
+  const eligibleLeads = leads.filter((lead) =>
+    selectionMode === "assigned"
+      ? Boolean(lead.assignedTo)
+      : !lead.assignedTo
+  );
+
+  const allEligibleSelected =
+    eligibleLeads.length > 0 &&
+    eligibleLeads.every((lead) =>
+      selectedLeads.includes(lead._id)
+    );
+
   return (
     <div className="lead-assignment-page">
 
@@ -168,7 +291,7 @@ function LeadAssignment() {
         <div>
           <h2>Lead Assignment</h2>
           <p>
-            Select leads and assign them to your Sales Executives.
+            Assign, unassign and reassign leads to your Sales Executives.
           </p>
         </div>
       </div>
@@ -220,32 +343,71 @@ function LeadAssignment() {
           ))}
         </select>
 
-        <button
-          className="la-assign-btn"
-          onClick={handleAssign}
-          disabled={
-            assigning ||
-            !selectedLeads.length ||
-            !employeeId
-          }
-        >
-          <Users size={16} />
-          {assigning
-            ? "Assigning..."
-            : `Assign ${selectedLeads.length} Leads`}
-        </button>
+        {selectionMode === "unassigned" && (
+          <button
+            className="la-assign-btn"
+            onClick={handleAssign}
+            disabled={
+              assigning ||
+              !selectedLeads.length ||
+              !employeeId
+            }
+          >
+            <Users size={16} />
+            {assigning ? "Processing..." : `Assign ${selectedLeads.length} Leads`}
+          </button>
+        )}
+
+        {selectionMode === "assigned" && (
+          <>
+            <button
+              className="la-assign-btn"
+              onClick={handleReassign}
+              disabled={
+                assigning ||
+                !selectedLeads.length ||
+                !employeeId
+              }
+            >
+              <UserRoundCog size={16} />
+              {assigning ? "Processing..." : `Reassign ${selectedLeads.length} Leads`}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleUnassign}
+              disabled={assigning || !selectedLeads.length}
+            >
+              <UserMinus size={16} />
+              Unassign
+            </button>
+          </>
+        )}
 
         <button
+          type="button"
           onClick={() => {
             setSearch("");
             setPage(1);
-            setSelectedLeads([]);
+            clearSelection();
+            setMessage("");
             fetchLeads();
           }}
+          disabled={loading || assigning}
         >
           <RefreshCw size={16} />
           Refresh
         </button>
+
+        {selectedLeads.length > 0 && (
+          <button
+            type="button"
+            onClick={clearSelection}
+            disabled={assigning}
+          >
+            Clear Selection
+          </button>
+        )}
 
       </div>
 
@@ -259,19 +421,9 @@ function LeadAssignment() {
                 <th>
                   <input
                     type="checkbox"
+                    checked={allEligibleSelected}
                     onChange={toggleAll}
-                    checked={
-                      leads.filter(
-                        (lead) => !lead.assignedTo
-                      ).length > 0 &&
-                      leads
-                        .filter(
-                          (lead) => !lead.assignedTo
-                        )
-                        .every((lead) =>
-                          selectedLeads.includes(lead._id)
-                        )
-                    }
+                    disabled={eligibleLeads.length === 0}
                   />
                 </th>
                 <th>Name</th>
@@ -290,52 +442,57 @@ function LeadAssignment() {
                   </td>
                 </tr>
               ) : leads.length > 0 ? (
-                leads.map((lead) => (
-                  <tr key={lead._id}>
+                leads.map((lead) => {
+                  const isAssigned = Boolean(lead.assignedTo);
+                  const mode = isAssigned ? "assigned" : "unassigned";
+                  const isDisabled =
+                    Boolean(selectionMode && selectionMode !== mode);
 
-                    <td>
-                      <input
-                        type="checkbox"
-                        checked={selectedLeads.includes(lead._id)}
-                        onChange={() => toggleLead(lead._id)}
-                        disabled={Boolean(lead.assignedTo)}
-                      />
-                    </td>
+                  return (
+                    <tr key={lead._id}>
+                      <td>
+                        <input
+                          type="checkbox"
+                          checked={selectedLeads.includes(lead._id)}
+                          onChange={() => toggleLead(lead)}
+                          disabled={isDisabled || assigning}
+                        />
+                      </td>
 
-                    <td>
-                      {lead.leadData?.full_name || "-"}
-                    </td>
+                      <td>
+                        {lead.leadData?.full_name || "-"}
+                      </td>
 
-                    <td>
-                      {lead.leadData?.phone_number || "-"}
-                    </td>
+                      <td>
+                        {lead.leadData?.phone_number || "-"}
+                      </td>
 
-                    <td>
-                      {lead.leadData?.city || "-"}
-                    </td>
+                      <td>
+                        {lead.leadData?.city || "-"}
+                      </td>
 
-                    <td>
-                      <span
-                        className={`la-status la-status-${lead.status || "new"}`}
-                      >
-                        {(lead.status || "new").replaceAll("_", " ")}
-                      </span>
-                    </td>
-
-                    <td>
-                      {lead.assignedTo?.name ? (
-                        <span className="la-assigned-name">
-                          {lead.assignedTo.name}
+                      <td>
+                        <span
+                          className={`la-status la-status-${lead.status || "new"}`}
+                        >
+                          {(lead.status || "new").replaceAll("_", " ")}
                         </span>
-                      ) : (
-                        <span className="la-unassigned">
-                          Unassigned
-                        </span>
-                      )}
-                    </td>
+                      </td>
 
-                  </tr>
-                ))
+                      <td>
+                        {lead.assignedTo?.name ? (
+                          <span className="la-assigned-name">
+                            {lead.assignedTo.name}
+                          </span>
+                        ) : (
+                          <span className="la-unassigned">
+                            Unassigned
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
               ) : (
                 <tr>
                   <td colSpan="6" className="la-empty-state">
@@ -352,7 +509,7 @@ function LeadAssignment() {
         <div className="la-pagination">
 
           <button
-            disabled={page <= 1 || loading}
+            disabled={page <= 1 || loading || assigning}
             onClick={() => setPage((p) => p - 1)}
           >
             Previous
@@ -363,7 +520,7 @@ function LeadAssignment() {
           </span>
 
           <button
-            disabled={page >= totalPages || loading}
+            disabled={page >= totalPages || loading || assigning}
             onClick={() => setPage((p) => p + 1)}
           >
             Next

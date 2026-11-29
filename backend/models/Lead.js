@@ -9,32 +9,28 @@ const activitySchema = new mongoose.Schema(
         "qualified",
         "not_qualified",
         "not_connected",
-        "converted"
+        "converted",
       ],
-      required: true
+      required: true,
     },
-
     remarks: {
       type: String,
       required: true,
-      trim: true
+      trim: true,
     },
-
     updatedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
-      required: true
+      required: true,
     },
-
     nextFollowUpDate: {
       type: Date,
-      default: null
+      default: null,
     },
-
     updatedAt: {
       type: Date,
-      default: Date.now
-    }
+      default: Date.now,
+    },
   },
   { _id: true }
 );
@@ -45,31 +41,30 @@ const leadSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Company",
       required: true,
-      index: true
+      index: true,
     },
 
     googleSheetId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "GoogleSheet",
       required: true,
-      index: true
+      index: true,
     },
 
     sourceRowId: {
       type: String,
-      required: true
+      required: true,
     },
 
-    // Import batch tracking
     importBatchId: {
       type: String,
       default: null,
-      index: true
+      index: true,
     },
 
     importedAt: {
       type: Date,
-      default: null
+      default: null,
     },
 
     leadData: {
@@ -79,28 +74,35 @@ const leadSchema = new mongoose.Schema(
       full_name: String,
       phone_number: String,
       email: String,
-      city: String
+      city: String,
     },
 
     normalizedPhone: {
       type: String,
-      default: null
+      default: null,
     },
 
     normalizedEmail: {
       type: String,
-      default: null
+      default: null,
     },
 
     assignedTo: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
-      default: null
+      default: null,
     },
 
     assignedAt: {
       type: Date,
-      default: null
+      default: null,
+    },
+
+    // First time the sales executive works on this lead
+    firstWorkedAt: {
+      type: Date,
+      default: null,
+      index: true,
     },
 
     status: {
@@ -110,62 +112,62 @@ const leadSchema = new mongoose.Schema(
         "qualified",
         "not_qualified",
         "not_connected",
-        "converted"
+        "converted",
       ],
-      default: "new"
+      default: "new",
     },
 
-    // First successful conversion date
     convertedAt: {
       type: Date,
-      default: null
+      default: null,
     },
 
     remarks: {
       type: String,
       default: "",
-      trim: true
+      trim: true,
     },
 
     nextFollowUpDate: {
       type: Date,
-      default: null
+      default: null,
     },
 
     activityHistory: {
       type: [activitySchema],
-      default: []
+      default: [],
     },
 
     lastSyncedAt: {
       type: Date,
-      default: Date.now
-    }
+      default: Date.now,
+    },
   },
   { timestamps: true }
 );
 
-// Prevent duplicate source rows
 leadSchema.index(
-  { companyId: 1, googleSheetId: 1, sourceRowId: 1 },
+  {
+    companyId: 1,
+    googleSheetId: 1,
+    sourceRowId: 1,
+  },
   { unique: true }
 );
 
 leadSchema.index({ companyId: 1, normalizedPhone: 1 });
 leadSchema.index({ companyId: 1, normalizedEmail: 1 });
 
-// Sales Executive: latest assigned leads first
 leadSchema.index({
   companyId: 1,
   assignedTo: 1,
-  assignedAt: -1
+  assignedAt: -1,
 });
 
-// Monthly conversion reporting
 leadSchema.index({
   companyId: 1,
   assignedTo: 1,
-  convertedAt: 1
+  convertedAt: 1,
 });
 
 module.exports = mongoose.model("Lead", leadSchema);
