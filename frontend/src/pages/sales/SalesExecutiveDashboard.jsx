@@ -297,6 +297,11 @@ function SalesExecutiveDashboard({ onLogout, user }) {
     (lead) => lead.status === "not_connected"
   ).length;
 
+  const convertedCount = leads.filter(
+  (lead) =>
+    String(lead.status || "").trim().toLowerCase() === "converted"
+).length;
+
   // ==========================================
   // LOADING SCREEN
   // ==========================================
@@ -421,6 +426,12 @@ function SalesExecutiveDashboard({ onLogout, user }) {
               <p>Not Connected</p>
               <h2>{notConnectedCount}</h2>
             </div>
+
+             <div className="sales-stat-card">
+    <CheckCircle size={24} />
+    <p>Converted Leads</p>
+    <h2>{convertedCount}</h2>
+  </div>
 
           </div>
 

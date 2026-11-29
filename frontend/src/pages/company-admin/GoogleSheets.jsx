@@ -249,7 +249,7 @@ function GoogleSheets() {
       )}
 
       {/* Google Account Connection */}
-      <div className="google-sheets-card">
+      {/* <div className="google-sheets-card">
 
         <div className="google-sheets-card-top">
 
@@ -291,7 +291,7 @@ function GoogleSheets() {
             : "Connect Google Account"}
         </button>
 
-      </div>
+      </div> */}
 
       {/* Add Google Spreadsheet */}
       <div className="google-sheets-card">
