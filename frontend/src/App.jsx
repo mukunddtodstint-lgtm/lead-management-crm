@@ -25,9 +25,16 @@ function App() {
     return <Login onLoginSuccess={handleLoginSuccess} />;
   }
 
-  const user = JSON.parse(
-    sessionStorage.getItem("crmUser") || "{}"
-  );
+  let user = {};
+
+  try {
+    user = JSON.parse(
+      sessionStorage.getItem("crmUser") || "{}"
+    );
+  } catch (error) {
+    console.error("USER DATA ERROR:", error);
+    user = {};
+  }
 
   // Super Admin Dashboard
   if (user.role === "super_admin") {
@@ -44,14 +51,19 @@ function App() {
     return <CompanyAdminDashboard onLogout={handleLogout} />;
   }
 
-  // Legacy Company Admin (temporary compatibility)
+  // Legacy Company Admin
   if (user.role === "company_admin") {
     return <CompanyAdminDashboard onLogout={handleLogout} />;
   }
 
   // Sales Executive Dashboard
   if (user.role === "sales") {
-    return <SalesExecutiveDashboard onLogout={handleLogout} />;
+    return (
+      <SalesExecutiveDashboard
+        onLogout={handleLogout}
+        user={user}
+      />
+    );
   }
 
   return <Login onLoginSuccess={handleLoginSuccess} />;

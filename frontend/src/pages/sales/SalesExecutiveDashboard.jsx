@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import api from "../../services/api";
 import FollowUps from "../company-admin/FollowUps";
@@ -53,10 +54,15 @@ const getStatusLabel = (status) => {
 // SALES EXECUTIVE DASHBOARD
 // ==========================================
 
-function SalesExecutiveDashboard({ onLogout }) {
+function SalesExecutiveDashboard({ onLogout, user }) {
   const [leads, setLeads] = useState([]);
-  const [totalLeads, setTotalLeads] = useState(0);
   const [settings, setSettings] = useState({});
+
+  const [leadStats, setLeadStats] = useState({
+    totalAssigned: 0,
+    usedLeads: 0,
+    remainingLeads: 0,
+  });
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -73,7 +79,17 @@ function SalesExecutiveDashboard({ onLogout }) {
   const [activeView, setActiveView] = useState("leads");
 
   // ==========================================
-  // FETCH ASSIGNED LEADS AND SETTINGS
+  // EXECUTIVE NAME
+  // ==========================================
+
+  const executiveName =
+    user?.name ||
+    user?.fullName ||
+    user?.username ||
+    "Sales Executive";
+
+  // ==========================================
+  // FETCH LEADS, SETTINGS AND STATISTICS
   // ==========================================
 
   const fetchMyLeads = async () => {
@@ -81,30 +97,46 @@ function SalesExecutiveDashboard({ onLogout }) {
       setLoading(true);
       setError("");
 
-      const [leadsResponse, settingsResponse] =
-        await Promise.all([
-          api.get("/leads/my-leads"),
-          api.get("/companies/lead-field-settings"),
-        ]);
+      const [
+        leadsResponse,
+        settingsResponse,
+        statsResponse,
+      ] = await Promise.all([
+        api.get("/leads/my-leads"),
+        api.get("/companies/lead-field-settings"),
+        api.get("/leads/my-stats"),
+      ]);
 
       const fetchedLeads =
         leadsResponse.data?.leads || [];
 
+      const stats =
+        statsResponse.data?.stats || {};
+
+      const totalAssigned =
+        stats.totalAssigned ??
+        leadsResponse.data?.totalLeads ??
+        fetchedLeads.length;
+
+      const usedLeads =
+        stats.usedLeads ?? 0;
+
       setLeads(fetchedLeads);
 
-      setTotalLeads(
-        leadsResponse.data?.totalLeads ?? fetchedLeads.length
-      );
+      setLeadStats({
+        totalAssigned,
+        usedLeads,
+        remainingLeads:
+          stats.remainingLeads ??
+          Math.max(0, totalAssigned - usedLeads),
+      });
 
       setSettings(
         settingsResponse.data?.settings || {}
       );
 
       console.log("MY LEADS:", fetchedLeads);
-      console.log(
-        "LEAD FIELD SETTINGS:",
-        settingsResponse.data?.settings
-      );
+      console.log("LEAD STATS:", stats);
 
     } catch (err) {
       console.error(
@@ -200,7 +232,6 @@ function SalesExecutiveDashboard({ onLogout }) {
       return;
     }
 
-    // Prepare API payload
     const payload = {
       status: normalizedStatus,
       remarks: remarks.trim(),
@@ -210,25 +241,14 @@ function SalesExecutiveDashboard({ onLogout }) {
           : nextFollowUpDate || null,
     };
 
-    console.log("========== LEAD UPDATE ==========");
-    console.log("LEAD ID:", selectedLead._id);
-    console.log("UPDATE PAYLOAD:", payload);
-    console.log("=================================");
-
     try {
       setSaving(true);
       setMessage("");
       setError("");
 
-      // PATCH API
       const response = await api.patch(
         `/leads/${selectedLead._id}/update`,
         payload
-      );
-
-      console.log(
-        "LEAD UPDATE RESPONSE:",
-        response.data
       );
 
       if (!response.data?.success) {
@@ -238,16 +258,12 @@ function SalesExecutiveDashboard({ onLogout }) {
         );
       }
 
-      // Close form
       setSelectedLead(null);
-
       setRemarks("");
       setNextFollowUpDate("");
 
-      // Refresh assigned leads
       await fetchMyLeads();
 
-      // Display backend success message
       setMessage(
         response.data?.message ||
           "Lead updated successfully!"
@@ -259,13 +275,11 @@ function SalesExecutiveDashboard({ onLogout }) {
         err.response?.data || err.message
       );
 
-      const errorMessage =
+      setMessage(
         err.response?.data?.message ||
-        err.message ||
-        "Unable to update lead. Please try again.";
-
-      setMessage(errorMessage);
-
+          err.message ||
+          "Unable to update lead. Please try again."
+      );
     } finally {
       setSaving(false);
     }
@@ -290,7 +304,7 @@ function SalesExecutiveDashboard({ onLogout }) {
   if (loading) {
     return (
       <div className="sales-dashboard">
-        <p>Loading your leads...</p>
+        <p>Loading your dashboard...</p>
       </div>
     );
   }
@@ -306,9 +320,13 @@ function SalesExecutiveDashboard({ onLogout }) {
 
       <div className="sales-header">
         <div>
-          <h1>Sales Executive Dashboard</h1>
+          <h1>
+            Welcome to the Team, {executiveName}! 👋
+          </h1>
+
           <p>
-            Manage your assigned leads and follow-ups.
+            Here is your Dashboard - Manage your
+            assigned leads and follow-ups.
           </p>
         </div>
 
@@ -377,7 +395,19 @@ function SalesExecutiveDashboard({ onLogout }) {
             <div className="sales-stat-card">
               <Users size={24} />
               <p>Total Assigned Leads</p>
-              <h2>{totalLeads}</h2>
+              <h2>{leadStats.totalAssigned}</h2>
+            </div>
+
+            <div className="sales-stat-card">
+              <CheckCircle size={24} />
+              <p>Used Leads</p>
+              <h2>{leadStats.usedLeads}</h2>
+            </div>
+
+            <div className="sales-stat-card">
+              <ClipboardList size={24} />
+              <p>Remaining Leads</p>
+              <h2>{leadStats.remainingLeads}</h2>
             </div>
 
             <div className="sales-stat-card">
@@ -454,11 +484,9 @@ function SalesExecutiveDashboard({ onLogout }) {
                       <tr key={lead._id}>
 
                         {visibleFields.map((field) => (
-
                           <td key={field.key}>
                             {lead.leadData?.[field.key] ?? "-"}
                           </td>
-
                         ))}
 
                         <td>
@@ -472,7 +500,6 @@ function SalesExecutiveDashboard({ onLogout }) {
                         </td>
 
                         <td>
-
                           <button
                             className="sales-btn"
                             onClick={() =>
@@ -481,7 +508,6 @@ function SalesExecutiveDashboard({ onLogout }) {
                           >
                             Update Lead
                           </button>
-
                         </td>
 
                       </tr>
@@ -516,8 +542,6 @@ function SalesExecutiveDashboard({ onLogout }) {
 
               <form onSubmit={handleUpdate}>
 
-                {/* STATUS */}
-
                 <label>Lead Status *</label>
 
                 <select
@@ -527,7 +551,6 @@ function SalesExecutiveDashboard({ onLogout }) {
                   }
                   required
                 >
-
                   <option value="qualified">
                     Qualified
                   </option>
@@ -543,10 +566,7 @@ function SalesExecutiveDashboard({ onLogout }) {
                   <option value="converted">
                     Converted
                   </option>
-
                 </select>
-
-                {/* REMARKS */}
 
                 <label>Remarks *</label>
 
@@ -560,11 +580,8 @@ function SalesExecutiveDashboard({ onLogout }) {
                   required
                 />
 
-                {/* FOLLOW-UP DATE */}
-
                 {status !== "converted" && (
                   <>
-
                     <label>
                       Next Follow-up Date
                     </label>
@@ -573,16 +590,11 @@ function SalesExecutiveDashboard({ onLogout }) {
                       type="date"
                       value={nextFollowUpDate}
                       onChange={(e) =>
-                        setNextFollowUpDate(
-                          e.target.value
-                        )
+                        setNextFollowUpDate(e.target.value)
                       }
                     />
-
                   </>
                 )}
-
-                {/* FORM ACTIONS */}
 
                 <div className="sales-form-actions">
 
