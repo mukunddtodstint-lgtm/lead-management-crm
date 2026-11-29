@@ -542,3 +542,432 @@
     margin-left: 0;
   }
 }
+.google-sheets-page {
+  width: 100%;
+  padding: 24px;
+  color: #20202a;
+}
+
+.google-sheets-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+}
+
+.google-sheets-header h2 {
+  margin: 0 0 8px;
+  font-size: 24px;
+}
+
+.google-sheets-header p,
+.gs-section-heading p,
+.gs-subsection p {
+  color: #777;
+  margin: 5px 0;
+  font-size: 14px;
+}
+
+.gs-card {
+  background: #fff;
+  border: 1px solid #e8e8e8;
+  border-radius: 12px;
+  padding: 22px;
+  margin-bottom: 22px;
+}
+
+.gs-card h3 {
+  margin: 0 0 18px;
+  font-size: 19px;
+}
+
+.gs-card h4 {
+  margin: 0 0 10px;
+  font-size: 16px;
+}
+
+.gs-add-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 16px;
+  align-items: end;
+}
+
+.gs-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.gs-form-group label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.gs-form-group input,
+.gs-form-group select {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid #d8d8d8;
+  border-radius: 7px;
+  background: #fff;
+  font-size: 14px;
+  outline: none;
+}
+
+.gs-form-group input:focus,
+.gs-form-group select:focus {
+  border-color: #980d20;
+}
+
+.gs-primary-btn,
+.gs-secondary-btn {
+  border: none;
+  border-radius: 7px;
+  padding: 11px 17px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  transition: 0.2s;
+}
+
+.gs-primary-btn {
+  background: #980d20;
+  color: #fff;
+}
+
+.gs-primary-btn:hover {
+  background: #78091a;
+}
+
+.gs-secondary-btn {
+  background: #f1f1f1;
+  color: #333;
+  border: 1px solid #ddd;
+}
+
+.gs-secondary-btn:hover {
+  background: #e6e6e6;
+}
+
+.gs-primary-btn:disabled,
+.gs-secondary-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.gs-message {
+  padding: 13px 16px;
+  border-radius: 8px;
+  margin-bottom: 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.gs-message.success {
+  background: #eaf7ed;
+  color: #176b2c;
+  border: 1px solid #bce5c5;
+}
+
+.gs-message.error {
+  background: #fff0f0;
+  color: #a51e2b;
+  border: 1px solid #f1c4c8;
+}
+
+.gs-message button {
+  border: none;
+  background: transparent;
+  font-size: 21px;
+  cursor: pointer;
+  color: inherit;
+}
+
+.gs-section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 18px;
+}
+
+.gs-section-heading h3,
+.gs-section-heading h4 {
+  margin-bottom: 5px;
+}
+
+.gs-sheet-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.gs-sheet-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid #e7e7e7;
+  border-radius: 9px;
+}
+
+.gs-sheet-info {
+  min-width: 0;
+}
+
+.gs-sheet-info h4 {
+  margin: 0 0 7px;
+}
+
+.gs-sheet-info p {
+  color: #777;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  margin: 0 0 8px;
+}
+
+.gs-status {
+  display: inline-block;
+  font-size: 12px;
+  padding: 4px 9px;
+  border-radius: 20px;
+  background: #eee;
+  color: #555;
+}
+
+.gs-status.active {
+  background: #e8f7ec;
+  color: #21813b;
+}
+
+.gs-empty {
+  color: #777;
+  text-align: center;
+  padding: 25px 10px;
+}
+
+.gs-preview-card {
+  margin-top: 25px;
+}
+
+.gs-subsection {
+  padding: 20px 0;
+  border-top: 1px solid #eee;
+}
+
+.gs-subsection:first-of-type {
+  border-top: none;
+}
+
+.gs-column-actions {
+  display: flex;
+  gap: 10px;
+  margin: 15px 0;
+  flex-wrap: wrap;
+}
+
+.gs-selected-count {
+  font-size: 13px;
+  color: #980d20;
+  font-weight: 600;
+}
+
+.gs-column-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+  margin-top: 15px;
+}
+
+.gs-column-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px;
+  border: 1px solid #e5e5e5;
+  border-radius: 7px;
+  cursor: pointer;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.gs-column-option:hover {
+  border-color: #980d20;
+  background: #fffafa;
+}
+
+.gs-column-option input {
+  margin-top: 2px;
+  accent-color: #980d20;
+  cursor: pointer;
+}
+
+.gs-mapping-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin-top: 18px;
+}
+
+.gs-required {
+  color: #c21d2b;
+}
+
+.gs-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 15px;
+  border: 1px solid #e5e5e5;
+  border-radius: 8px;
+}
+
+.gs-preview-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 500px;
+}
+
+.gs-preview-table th,
+.gs-preview-table td {
+  padding: 12px;
+  text-align: left;
+  border-bottom: 1px solid #eee;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.gs-preview-table th {
+  background: #f7f7f7;
+  font-weight: 600;
+}
+
+.gs-preview-table tbody tr:hover {
+  background: #fafafa;
+}
+
+.gs-import-actions {
+  display: flex;
+  justify-content: flex-end;
+  border-top: 1px solid #eee;
+  padding-top: 20px;
+}
+
+.gs-import-btn {
+  min-width: 210px;
+}
+
+.gs-result-card {
+  margin-top: 20px;
+}
+
+.gs-result-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+}
+
+.gs-result-item {
+  padding: 18px;
+  background: #f8f8f8;
+  border-radius: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gs-result-item span {
+  color: #777;
+  font-size: 13px;
+}
+
+.gs-result-item strong {
+  font-size: 25px;
+}
+
+@media (max-width: 900px) {
+  .gs-add-form {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .gs-add-form button {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 600px) {
+  .google-sheets-page {
+    padding: 12px;
+  }
+
+  .gs-card {
+    padding: 15px;
+  }
+
+  .gs-add-form,
+  .gs-mapping-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .gs-sheet-item {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .gs-section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .gs-result-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .gs-import-btn {
+    width: 100%;
+  }
+}
+
+
+.gs-sheet-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.gs-remove-btn {
+  background: #fff;
+  color: #b42332;
+  border: 1px solid #b42332;
+  border-radius: 6px;
+  padding: 10px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.gs-remove-btn:hover {
+  background: #b42332;
+  color: #fff;
+}
+
+.gs-remove-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+  .gs-sheet-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}

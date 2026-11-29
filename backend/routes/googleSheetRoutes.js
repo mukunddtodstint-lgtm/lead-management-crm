@@ -7,6 +7,7 @@ const {
   getGoogleSheets,
   previewGoogleSheet,
   importGoogleSheetLeads,
+  removeGoogleSheet,
 } = require("../controllers/googleSheetController");
 
 const {
@@ -44,6 +45,13 @@ router.post(
   protect,
   authorize("sales_manager"),
   importGoogleSheetLeads
+);
+
+router.delete(
+  "/:id",
+  protect,
+  authorize("sales_manager"),
+  removeGoogleSheet
 );
 
 module.exports = router;

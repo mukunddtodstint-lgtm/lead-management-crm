@@ -3,7 +3,6 @@ const session = require("express-session");
 const express = require("express");
 const cors = require("cors");
 
-const googleSheetsRoutes = require("./routes/googleSheetsRoutes");
 const googleSheetRoutes = require("./routes/googleSheetRoutes");
 const leadRoutes = require("./routes/leadRoutes");
 
@@ -15,14 +14,20 @@ const dashboardRoutes = require("./routes/dashboardRoutes");
 
 const app = express();
 
-// Allowed frontend origins
+// ==========================================
+// ALLOWED FRONTEND ORIGINS
+// ==========================================
+
 const allowedOrigins = [
   "http://localhost:5173",
   "http://localhost:5174",
-  "https://lead-management-crm-five.vercel.app"
+  "https://lead-management-crm-five.vercel.app",
 ];
 
-// CORS Configuration
+// ==========================================
+// CORS CONFIGURATION
+// ==========================================
+
 app.use(
   cors({
     origin: function (origin, callback) {
@@ -33,34 +38,33 @@ app.use(
       return callback(new Error("Not allowed by CORS"));
     },
     credentials: true,
-    methods: [
-      "GET",
-      "POST",
-      "PUT",
-      "PATCH",
-      "DELETE",
-      "OPTIONS"
-    ],
-    allowedHeaders: [
-      "Content-Type",
-      "Authorization"
-    ]
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
   })
 );
 
-// Middleware
+// ==========================================
+// BODY PARSER
+// ==========================================
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Backend Health Check
+// ==========================================
+// BACKEND HEALTH CHECK
+// ==========================================
+
 app.get("/", (req, res) => {
   res.json({
     success: true,
-    message: "Lead Management CRM API is running"
+    message: "Lead Management CRM API is running",
   });
 });
 
-// Session Configuration
+// ==========================================
+// SESSION CONFIGURATION
+// ==========================================
+
 app.use(
   session({
     name: "crm.sid",
@@ -71,22 +75,35 @@ app.use(
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
-      maxAge: 10 * 60 * 1000
-    }
+      maxAge: 10 * 60 * 1000,
+    },
   })
 );
 
-// API Routes
+// ==========================================
+// API ROUTES
+// ==========================================
+
 app.use("/api/auth", authRoutes);
+
 app.use("/api/companies", companyRoutes);
+
 app.use("/api/users", userRoutes);
 
-app.use("/api/google-sheets", googleSheetsRoutes);
+// GOOGLE SHEETS ROUTES
 app.use("/api/google-sheets/sheets", googleSheetRoutes);
 
+// LEAD ROUTES
 app.use("/api/leads", leadRoutes);
+
+// SALES TARGET ROUTES
 app.use("/api/sales-targets", salesTargetRoutes);
+
+// DASHBOARD ROUTES
 app.use("/api/dashboard", dashboardRoutes);
-app.use("/api/leads", require("./routes/leadRoutes"));
+
+// ==========================================
+// EXPORT APP
+// ==========================================
 
 module.exports = app;

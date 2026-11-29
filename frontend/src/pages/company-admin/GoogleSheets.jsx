@@ -1,633 +1,392 @@
 
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import api from "../../services/api";
 import "./GoogleSheets.css";
 
-import {
-  Database,
-  ShieldCheck,
-  RefreshCw,
-  Plus,
-  FileSpreadsheet,
-  Eye,
-  AlertCircle,
-  CheckCircle2,
-  Download
-} from "lucide-react";
+const GoogleSheets = () => {
+  const [spreadsheetUrl, setSpreadsheetUrl] = useState("");
+  const [sheetName, setSheetName] = useState("");
+  const [sheets, setSheets] = useState([]);
 
-function GoogleSheets() {
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(false);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [importLoading, setImportLoading] = useState(false);
+  const [removingSheetId, setRemovingSheetId] = useState(null);
 
   const [message, setMessage] = useState("");
-  const [messageType, setMessageType] = useState("success");
-
-  const [importLoading, setImportLoading] = useState("");
-  const [importResult, setImportResult] = useState(null);
-
-  const [sheets, setSheets] = useState([]);
+  const [messageType, setMessageType] = useState("");
   const [previewData, setPreviewData] = useState(null);
-  const [previewLoading, setPreviewLoading] = useState("");
+  const [selectedColumns, setSelectedColumns] = useState([]);
 
-  const [spreadsheetUrl, setSpreadsheetUrl] = useState("");
-  const [sheetName, setSheetName] = useState("Sheet1");
-
-  // Show Messages
-  const showMessage = (text, type = "success") => {
-    setMessage(text);
-    setMessageType(type);
-  };
-
-  // Connect Google Account
-  const connectGoogle = async () => {
-    try {
-      setLoading(true);
-      setMessage("");
-
-      const response = await api.post(
-  "/google-sheets/sheets",
-  {
-    spreadsheetUrl: spreadsheetUrl.trim(),
-    sheetName: sheetName.trim()
-  }
-);
-
-      const authorizationUrl =
-        response.data.authorizationUrl;
-
-      if (!authorizationUrl) {
-        throw new Error(
-          "Google authorization URL not received."
-        );
-      }
-
-      window.location.href = authorizationUrl;
-
-    } catch (error) {
-      showMessage(
-        error.response?.data?.message ||
-        "Unable to connect Google account.",
-        "error"
-      );
-
-      setLoading(false);
-    }
-  };
-
-  // Fetch Saved Google Sheets
   const fetchSheets = async () => {
     try {
       setFetching(true);
-
-      const response = await api.get(
-        "/google-sheets/sheets"
-      );
-
+      const response = await api.get("/google-sheets/sheets");
       setSheets(response.data.sheets || []);
-
     } catch (error) {
-      console.error("Fetch sheets error:", error);
-
-      showMessage(
-        error.response?.data?.message ||
-        "Unable to fetch Google Sheets.",
-        "error"
+      setMessage(
+        error.response?.data?.message || "Unable to fetch Google Sheets."
       );
-
+      setMessageType("error");
     } finally {
       setFetching(false);
     }
   };
 
-  // Add Google Sheet
+  useEffect(() => {
+    fetchSheets();
+  }, []);
+
   const addSheet = async (e) => {
     e.preventDefault();
+
+    if (!spreadsheetUrl.trim() || !sheetName.trim()) {
+      setMessage("Google Sheet URL and tab name are required.");
+      setMessageType("error");
+      return;
+    }
 
     try {
       setLoading(true);
       setMessage("");
-      setPreviewData(null);
-      setImportResult(null);
 
-      const response = await api.post(
-        "/google-sheets/sheets",
-        {
-          spreadsheetUrl: spreadsheetUrl.trim(),
-          sheetName: sheetName.trim()
-        }
-      );
+      const response = await api.post("/google-sheets/sheets", {
+        spreadsheetUrl: spreadsheetUrl.trim(),
+        sheetName: sheetName.trim(),
+      });
 
-      showMessage(
-        response.data.message ||
-        "Google Sheet added successfully.",
-        "success"
-      );
-
+      setMessage(response.data.message || "Google Sheet added successfully.");
+      setMessageType("success");
       setSpreadsheetUrl("");
-      setSheetName("Sheet1");
-
+      setSheetName("");
       await fetchSheets();
-
     } catch (error) {
-      showMessage(
-        error.response?.data?.message ||
-        "Unable to add Google Sheet.",
-        "error"
+      setMessage(
+        error.response?.data?.message || "Unable to add Google Sheet."
       );
-
+      setMessageType("error");
     } finally {
       setLoading(false);
     }
   };
 
-  // Preview Google Sheet
-  const previewSheet = async (id) => {
-    try {
-      setPreviewLoading(id);
-      setMessage("");
-      setPreviewData(null);
-
-      const response = await api.get(
-        `/google-sheets/sheets/${id}/preview`
-      );
-
-      setPreviewData({
-        sheetId: id,
-        ...response.data
-      });
-
-    } catch (error) {
-      showMessage(
-        error.response?.data?.message ||
-        "Unable to preview Google Sheet.",
-        "error"
-      );
-
-    } finally {
-      setPreviewLoading("");
-    }
-  };
-
-  // Import Leads from Google Sheet
-  const importLeads = async (id) => {
+  const removeSheet = async (id, name) => {
     const confirmed = window.confirm(
-      "Are you sure you want to import leads from this Google Sheet? Duplicate leads will be skipped."
+      `Are you sure you want to remove "${name}"?\n\nOnly the Google Sheet connection will be removed. All previously imported leads and their history will remain safe in your CRM.`
     );
 
     if (!confirmed) return;
 
     try {
-      setImportLoading(id);
-      setImportResult(null);
+      setRemovingSheetId(id);
       setMessage("");
 
-      const response = await api.post(
-        `/google-sheets/sheets/${id}/import`
+      const response = await api.delete(`/google-sheets/sheets/${id}`);
+
+      if (previewData?.sheetId === id) {
+        setPreviewData(null);
+        setSelectedColumns([]);
+      }
+
+      setMessage(
+        response.data.message || "Google Sheet connection removed successfully."
       );
+      setMessageType("success");
 
-      setImportResult({
-        sheetId: id,
-        ...response.data
-      });
-
-      showMessage(
-        response.data.message ||
-        "Lead import completed successfully.",
-        "success"
-      );
-
+      await fetchSheets();
     } catch (error) {
-      console.error("IMPORT LEADS ERROR:", error);
-
-      const errorMessage =
-        error.response?.data?.message ||
-        error.message ||
-        "Unable to import leads.";
-
-      showMessage(errorMessage, "error");
-
+      setMessage(
+        error.response?.data?.message || "Unable to remove Google Sheet."
+      );
+      setMessageType("error");
     } finally {
-      setImportLoading("");
+      setRemovingSheetId(null);
     }
   };
 
-  // Load Sheets When Page Opens
-  useEffect(() => {
-    fetchSheets();
-  }, []);
+  const previewSheet = async (id) => {
+    try {
+      setPreviewLoading(true);
+      setMessage("");
+
+      const response = await api.get(`/google-sheets/sheets/${id}/preview`);
+      const headers = response.data.headers || [];
+
+      setPreviewData({ sheetId: id, ...response.data });
+      setSelectedColumns(headers);
+    } catch (error) {
+      setMessage(
+        error.response?.data?.message || "Unable to preview Google Sheet."
+      );
+      setMessageType("error");
+      setPreviewData(null);
+      setSelectedColumns([]);
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
+
+  const toggleColumn = (column) => {
+    setSelectedColumns((current) =>
+      current.includes(column)
+        ? current.filter((item) => item !== column)
+        : [...current, column]
+    );
+  };
+
+  const selectAllColumns = () => {
+    setSelectedColumns(previewData?.headers || []);
+  };
+
+  const unselectAllColumns = () => {
+    setSelectedColumns([]);
+  };
+
+  const closePreview = () => {
+    setPreviewData(null);
+    setSelectedColumns([]);
+    setMessage("");
+  };
+
+  const importLeads = async () => {
+    if (!previewData?.sheetId || selectedColumns.length === 0) return;
+
+    const confirmed = window.confirm(
+      "Are you sure you want to import leads using the selected columns?"
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setImportLoading(true);
+      setMessage("");
+
+      const response = await api.post(
+        `/google-sheets/sheets/${previewData.sheetId}/import`,
+        { selectedColumns }
+      );
+
+      setMessage(
+        `${response.data.message || "Import completed."} Imported: ${
+          response.data.imported ?? 0
+        }, Duplicates: ${response.data.duplicates ?? 0}, Skipped: ${
+          response.data.skipped ?? 0
+        }.`
+      );
+
+      setMessageType("success");
+      await fetchSheets();
+    } catch (error) {
+      setMessage(
+        error.response?.data?.message ||
+          "Unable to import Google Sheet leads."
+      );
+      setMessageType("error");
+    } finally {
+      setImportLoading(false);
+    }
+  };
 
   return (
     <div className="google-sheets-page">
-
-      {/* Page Header */}
       <div className="google-sheets-header">
-        <h2>Google Sheets Integration</h2>
-
-        <p>
-          Connect your Google account and manage your
-          company's lead sources from one place.
-        </p>
+        <div>
+          <h2>Google Sheets Integration</h2>
+          <p>Connect your Google Sheets and import leads into your CRM.</p>
+        </div>
       </div>
 
-      {/* Global Message */}
       {message && (
-        <div
-          className={`google-sheets-message ${
-            messageType === "error"
-              ? "error"
-              : "success"
-          }`}
-        >
-          {messageType === "error" ? (
-            <AlertCircle size={19} />
-          ) : (
-            <CheckCircle2 size={19} />
-          )}
-
+        <div className={`gs-message ${messageType}`}>
           <span>{message}</span>
+          <button type="button" onClick={() => setMessage("")}>
+            ×
+          </button>
         </div>
       )}
 
-      {/* Google Account Connection */}
-      {/* <div className="google-sheets-card">
+      <div className="gs-card">
+        <h3>Add Google Sheet</h3>
 
-        <div className="google-sheets-card-top">
-
-          <div className="google-sheets-icon">
-            <Database size={30} />
+        <form onSubmit={addSheet} className="gs-add-form">
+          <div className="gs-form-group">
+            <label>Google Spreadsheet URL</label>
+            <input
+              type="url"
+              placeholder="https://docs.google.com/spreadsheets/d/..."
+              value={spreadsheetUrl}
+              onChange={(e) => setSpreadsheetUrl(e.target.value)}
+              required
+            />
           </div>
 
+          <div className="gs-form-group">
+            <label>Sheet Tab Name</label>
+            <input
+              type="text"
+              placeholder="Example: Sheet1"
+              value={sheetName}
+              onChange={(e) => setSheetName(e.target.value)}
+              required
+            />
+          </div>
+
+          <button type="submit" className="gs-primary-btn" disabled={loading}>
+            {loading ? "Adding..." : "Add Google Sheet"}
+          </button>
+        </form>
+      </div>
+
+      <div className="gs-card">
+        <div className="gs-section-heading">
           <div>
-            <h3>Connect Google Account</h3>
-            <p>Google Sheets Lead Integration</p>
+            <h3>Connected Google Sheets</h3>
+            <p>Select a sheet to view its columns and import leads.</p>
           </div>
-
-        </div>
-
-        <p className="google-sheets-description">
-          Connect the Google account that has access
-          to your company's lead spreadsheets.
-        </p>
-
-        <div className="google-sheets-info">
-          <ShieldCheck size={22} />
-
-          <p>
-            CRM uses read-only access. Your existing
-            Meta Ads and Google Sheets integration
-            will remain untouched.
-          </p>
-        </div>
-
-        <button
-          onClick={connectGoogle}
-          disabled={loading}
-          className="google-sheets-connect-btn"
-        >
-          <Database size={18} />
-
-          {loading
-            ? "Connecting..."
-            : "Connect Google Account"}
-        </button>
-
-      </div> */}
-
-      {/* Add Google Spreadsheet */}
-      <div className="google-sheets-card">
-
-        <div className="google-sheets-card-top">
-
-          <div className="google-sheets-icon">
-            <Plus size={30} />
-          </div>
-
-          <div>
-            <h3>Add Google Spreadsheet</h3>
-            <p>Add multiple lead sources</p>
-          </div>
-
-        </div>
-
-        <form onSubmit={addSheet}>
-
-          <label htmlFor="spreadsheetUrl">
-            Google Sheet URL
-          </label>
-
-          <input
-            id="spreadsheetUrl"
-            type="url"
-            placeholder="Paste your Google Sheet URL"
-            value={spreadsheetUrl}
-            onChange={(e) =>
-              setSpreadsheetUrl(e.target.value)
-            }
-            required
-          />
-
-          <label htmlFor="sheetName">
-            Sheet Tab Name
-          </label>
-
-          <input
-            id="sheetName"
-            type="text"
-            placeholder="Example: Sheet1"
-            value={sheetName}
-            onChange={(e) =>
-              setSheetName(e.target.value)
-            }
-            required
-          />
 
           <button
-            type="submit"
-            disabled={loading}
-            className="google-sheets-connect-btn"
+            type="button"
+            className="gs-secondary-btn"
+            onClick={fetchSheets}
+            disabled={fetching}
           >
-            <Plus size={18} />
-
-            {loading
-              ? "Adding Spreadsheet..."
-              : "Add Google Sheet"}
+            {fetching ? "Refreshing..." : "Refresh"}
           </button>
-
-        </form>
-
-      </div>
-
-      {/* Connected Spreadsheets */}
-      <div className="google-sheets-card">
-
-        <div className="google-sheets-card-top">
-
-          <div className="google-sheets-icon">
-            <FileSpreadsheet size={30} />
-          </div>
-
-          <div>
-            <h3>Connected Spreadsheets</h3>
-            <p>Your company's saved lead sources</p>
-          </div>
-
         </div>
 
-        <button
-          onClick={fetchSheets}
-          disabled={fetching}
-          className="google-sheets-refresh-btn"
-        >
-          <RefreshCw
-            size={17}
-            className={fetching ? "spinning" : ""}
-          />
+        {fetching ? (
+          <p className="gs-empty">Loading Google Sheets...</p>
+        ) : sheets.length === 0 ? (
+          <p className="gs-empty">No Google Sheets connected yet.</p>
+        ) : (
+          <div className="gs-sheet-list">
+            {sheets.map((sheet) => (
+              <div className="gs-sheet-item" key={sheet._id}>
+                <div className="gs-sheet-info">
+                  <h4>{sheet.sheetName}</h4>
+                  <p>{sheet.spreadsheetUrl}</p>
+                  <span
+                    className={
+                      sheet.status === "active"
+                        ? "gs-status active"
+                        : "gs-status"
+                    }
+                  >
+                    {sheet.status}
+                  </span>
+                </div>
 
-          {fetching
-            ? "Refreshing..."
-            : "Refresh List"}
-        </button>
+                <div className="gs-sheet-actions">
+                  <button
+                    type="button"
+                    className="gs-primary-btn"
+                    onClick={() => previewSheet(sheet._id)}
+                    disabled={
+                      previewLoading || removingSheetId === sheet._id
+                    }
+                  >
+                    Preview Columns
+                  </button>
 
-        {sheets.length === 0 ? (
+                  <button
+                    type="button"
+                    className="gs-remove-btn"
+                    onClick={() => removeSheet(sheet._id, sheet.sheetName)}
+                    disabled={removingSheetId === sheet._id}
+                  >
+                    {removingSheetId === sheet._id
+                      ? "Removing..."
+                      : "Remove"}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
-          <div className="google-sheets-empty">
-            <FileSpreadsheet size={35} />
+      {previewData && (
+        <div className="gs-card gs-preview-card">
+          <div className="gs-section-heading">
+            <div>
+              <h3>Import Configuration</h3>
+              <p>{previewData.totalRows || 0} rows found in this sheet.</p>
+            </div>
 
-            <p>No Google Sheets added yet.</p>
-
-            <small>
-              Add your first spreadsheet to get started.
-            </small>
+            <button
+              type="button"
+              className="gs-secondary-btn"
+              onClick={closePreview}
+            >
+              Close
+            </button>
           </div>
 
-        ) : (
-
-          <div className="google-sheets-list">
-
-            {sheets.map((sheet) => (
-
-              <div
-                key={sheet._id}
-                className="google-sheet-item"
-              >
-
-                <div className="google-sheet-details">
-
-                  <div className="google-sheet-file-icon">
-                    <FileSpreadsheet size={22} />
-                  </div>
-
-                  <div className="google-sheet-file-info">
-
-                    <h4>{sheet.sheetName}</h4>
-
-                    <p>{sheet.spreadsheetUrl}</p>
-
-                    <small>
-                      Status: {sheet.status}
-                    </small>
-
-                  </div>
-
-                </div>
-
-                <div className="google-sheet-actions">
-
-                  {/* Preview Button */}
-                  <button
-                    onClick={() =>
-                      previewSheet(sheet._id)
-                    }
-                    disabled={
-                      previewLoading === sheet._id ||
-                      importLoading === sheet._id
-                    }
-                    className="google-sheets-preview-btn"
-                  >
-                    <Eye size={17} />
-
-                    {previewLoading === sheet._id
-                      ? "Loading..."
-                      : "Preview Data"}
-                  </button>
-
-                  {/* Import Button */}
-                  <button
-                    onClick={() =>
-                      importLeads(sheet._id)
-                    }
-                    disabled={
-                      importLoading === sheet._id ||
-                      previewLoading === sheet._id
-                    }
-                    className="google-sheets-import-btn"
-                  >
-                    <Download size={17} />
-
-                    {importLoading === sheet._id
-                      ? "Importing..."
-                      : "Import Leads"}
-                  </button>
-
-                </div>
-
+          <div className="gs-subsection">
+            <div className="gs-section-heading">
+              <div>
+                <h4>Select Columns</h4>
+                <p>Select the columns you want to import.</p>
               </div>
 
-            ))}
+              <span className="gs-selected-count">
+                {selectedColumns.length} / {previewData.headers?.length || 0}{" "}
+                selected
+              </span>
+            </div>
 
+            <div className="gs-column-actions">
+              <button
+                type="button"
+                onClick={selectAllColumns}
+                className="gs-secondary-btn"
+              >
+                Select All
+              </button>
+
+              <button
+                type="button"
+                onClick={unselectAllColumns}
+                className="gs-secondary-btn"
+              >
+                Unselect All
+              </button>
+            </div>
+
+            <div className="gs-column-grid">
+              {(previewData.headers || []).map((column, index) => (
+                <label
+                  className="gs-column-option"
+                  key={`${column}-${index}`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={selectedColumns.includes(column)}
+                    onChange={() => toggleColumn(column)}
+                  />
+                  <span>{column || "(Blank header)"}</span>
+                </label>
+              ))}
+            </div>
           </div>
 
-        )}
-
-      </div>
-
-      {/* Import Report */}
-      {importResult && (
-
-        <div className="google-sheets-card">
-
-          <div className="google-sheets-card-top">
-
-            <div className="google-sheets-icon">
-              <CheckCircle2 size={28} />
+          {selectedColumns.length > 0 && (
+            <div className="gs-import-actions">
+              <button
+                type="button"
+                className="gs-primary-btn gs-import-btn"
+                onClick={importLeads}
+                disabled={importLoading}
+              >
+                {importLoading ? "Importing Leads..." : "Import Leads"}
+              </button>
             </div>
-
-            <div>
-              <h3>Lead Import Report</h3>
-              <p>
-                Results from your Google Sheet import
-              </p>
-            </div>
-
-          </div>
-
-          <div className="google-sheets-preview-summary">
-
-            <div>
-              <span>Imported</span>
-              <strong>{importResult.imported}</strong>
-            </div>
-
-            <div>
-              <span>Duplicates</span>
-              <strong>{importResult.duplicates}</strong>
-            </div>
-
-            <div>
-              <span>Skipped</span>
-              <strong>{importResult.skipped}</strong>
-            </div>
-
-          </div>
-
-          <p>
-            Total Rows: {importResult.totalRows}
-          </p>
-
-        </div>
-
-      )}
-
-      {/* Spreadsheet Preview */}
-      {previewData && (
-
-        <div className="google-sheets-card">
-
-          <div className="google-sheets-card-top">
-
-            <div className="google-sheets-icon">
-              <Eye size={28} />
-            </div>
-
-            <div>
-              <h3>Spreadsheet Data Preview</h3>
-
-              <p>
-                Actual data fetched from Google Sheets
-              </p>
-            </div>
-
-          </div>
-
-          <div className="google-sheets-preview-summary">
-
-            <div>
-              <span>Total Leads</span>
-              <strong>{previewData.totalRows}</strong>
-            </div>
-
-            <div>
-              <span>Total Columns</span>
-              <strong>{previewData.headers.length}</strong>
-            </div>
-
-            <div>
-              <span>Preview Rows</span>
-              <strong>{previewData.sampleRows.length}</strong>
-            </div>
-
-          </div>
-
-          {previewData.headers.length > 0 ? (
-
-            <div className="google-sheet-table-wrapper">
-
-              <table className="google-sheet-table">
-
-                <thead>
-                  <tr>
-                    {previewData.headers.map(
-                      (header, index) => (
-                        <th key={index}>
-                          {header || `Column ${index + 1}`}
-                        </th>
-                      )
-                    )}
-                  </tr>
-                </thead>
-
-                <tbody>
-
-                  {previewData.sampleRows.map(
-                    (row, rowIndex) => (
-
-                      <tr key={rowIndex}>
-
-                        {previewData.headers.map(
-                          (_, colIndex) => (
-
-                            <td key={colIndex}>
-                              {row[colIndex] ?? "-"}
-                            </td>
-
-                          )
-                        )}
-
-                      </tr>
-
-                    )
-                  )}
-
-                </tbody>
-
-              </table>
-
-            </div>
-
-          ) : (
-
-            <div className="google-sheets-empty">
-              <p>No data available in this spreadsheet.</p>
-            </div>
-
           )}
-
         </div>
-
       )}
-
     </div>
   );
-}
+};
 
 export default GoogleSheets;

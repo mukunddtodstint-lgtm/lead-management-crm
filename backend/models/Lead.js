@@ -1,4 +1,3 @@
-
 const mongoose = require("mongoose");
 
 const activitySchema = new mongoose.Schema(
@@ -67,14 +66,10 @@ const leadSchema = new mongoose.Schema(
       default: null,
     },
 
+    // Dynamic fields from Google Sheets / Excel
     leadData: {
-      created_time: String,
-      "what_are_you_looking_for?": String,
-      "what_is_your_preferred_investment_budget?": String,
-      full_name: String,
-      phone_number: String,
-      email: String,
-      city: String,
+      type: mongoose.Schema.Types.Mixed,
+      default: {},
     },
 
     normalizedPhone: {
@@ -98,7 +93,6 @@ const leadSchema = new mongoose.Schema(
       default: null,
     },
 
-    // First time the sales executive works on this lead
     firstWorkedAt: {
       type: Date,
       default: null,
@@ -146,6 +140,7 @@ const leadSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// One source row per sheet per company
 leadSchema.index(
   {
     companyId: 1,
