@@ -45,8 +45,16 @@ const leadAssignmentHistorySchema = new mongoose.Schema(
 );
 
 leadAssignmentHistorySchema.index({ companyId: 1, eventAt: -1 });
-leadAssignmentHistorySchema.index({ companyId: 1, leadId: 1, eventAt: -1 });
-leadAssignmentHistorySchema.index({ companyId: 1, toUser: 1, eventAt: -1 });
+leadAssignmentHistorySchema.index({
+  companyId: 1,
+  leadId: 1,
+  eventAt: -1,
+});
+leadAssignmentHistorySchema.index({
+  companyId: 1,
+  toUser: 1,
+  eventAt: -1,
+});
 
 module.exports = mongoose.model(
   "LeadAssignmentHistory",

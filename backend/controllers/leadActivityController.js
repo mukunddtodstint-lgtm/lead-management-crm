@@ -12,10 +12,13 @@ const getDateRange = (query) => {
     throw new Error("From date and To date are required.");
   }
 
-  const start = new Date(from);
-  const end = new Date(to);
+  const start = new Date(`${from}T00:00:00.000`);
+  const end = new Date(`${to}T23:59:59.999`);
 
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+  if (
+    Number.isNaN(start.getTime()) ||
+    Number.isNaN(end.getTime())
+  ) {
     throw new Error("Invalid date range.");
   }
 
@@ -37,7 +40,7 @@ const getCompanyId = (req) => {
 };
 
 const getExecutiveId = (value) => {
-  if (!value) return null;
+  if (!value || value === "all") return null;
 
   if (!mongoose.Types.ObjectId.isValid(value)) {
     throw new Error("Invalid executive selected.");
@@ -60,11 +63,17 @@ const getHistoryEvents = async (req) => {
 
   const events = [];
 
-  // Executive lead activity
+  // ======================================
+  // ACTIVITY HISTORY
+  // ======================================
+
   if (type === "all" || type === "activity") {
     const leads = await Lead.find({
       companyId,
-      "activityHistory.updatedAt": { $gte: start, $lte: end },
+      "activityHistory.updatedAt": {
+        $gte: start,
+        $lte: end,
+      },
     })
       .select("leadData activityHistory")
       .populate("activityHistory.updatedBy", "name employeeId")
@@ -75,7 +84,10 @@ const getHistoryEvents = async (req) => {
         const eventAt = new Date(activity.updatedAt);
 
         if (eventAt < start || eventAt > end) continue;
-        if (status !== "all" && activity.status !== status) continue;
+
+        if (status !== "all" && activity.status !== status) {
+          continue;
+        }
 
         const actor = activity.updatedBy;
 
@@ -104,14 +116,18 @@ const getHistoryEvents = async (req) => {
     }
   }
 
-  // Assignment, reassignment and unassignment history
-  if (type === "all" || type === "assignment") {
-    const assignmentQuery = {
-      companyId,
-      eventAt: { $gte: start, $lte: end },
-    };
+  // ======================================
+  // ASSIGNMENT HISTORY
+  // ======================================
 
-    const assignmentRecords = await LeadAssignmentHistory.find(assignmentQuery)
+  if (type === "all" || type === "assignment") {
+    const assignmentRecords = await LeadAssignmentHistory.find({
+      companyId,
+      eventAt: {
+        $gte: start,
+        $lte: end,
+      },
+    })
       .populate("leadId", "leadData")
       .populate("fromUser", "name employeeId")
       .populate("toUser", "name employeeId")
@@ -148,12 +164,17 @@ const getHistoryEvents = async (req) => {
     }
   }
 
-  events.sort((a, b) => new Date(b.eventAt) - new Date(a.eventAt));
+  events.sort(
+    (a, b) => new Date(b.eventAt) - new Date(a.eventAt)
+  );
 
   return events;
 };
 
-// GET /api/leads/activity-history
+// ==========================================
+// GET ACTIVITY HISTORY
+// ==========================================
+
 const getLeadActivityHistory = async (req, res) => {
   try {
     const events = await getHistoryEvents(req);
@@ -176,6 +197,8 @@ const getLeadActivityHistory = async (req, res) => {
       events: events.slice(startIndex, startIndex + limit),
     });
   } catch (error) {
+    console.error("Get Lead Activity History Error:", error);
+
     return res.status(400).json({
       success: false,
       message: error.message || "Unable to fetch lead activity history.",
@@ -183,7 +206,10 @@ const getLeadActivityHistory = async (req, res) => {
   }
 };
 
-// GET /api/leads/export
+// ==========================================
+// EXPORT ACTIVITY HISTORY TO EXCEL
+// ==========================================
+
 const exportLeadActivityHistory = async (req, res) => {
   try {
     const events = await getHistoryEvents(req);
@@ -231,6 +257,10 @@ const exportLeadActivityHistory = async (req, res) => {
 
     sheet.getRow(1).font = { bold: true };
     sheet.views = [{ state: "frozen", ySplit: 1 }];
+    sheet.autoFilter = {
+      from: "A1",
+      to: "L1",
+    };
 
     const filename = `lead-activity-${Date.now()}.xlsx`;
 
@@ -238,6 +268,7 @@ const exportLeadActivityHistory = async (req, res) => {
       "Content-Type",
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     );
+
     res.setHeader(
       "Content-Disposition",
       `attachment; filename="${filename}"`
@@ -246,6 +277,8 @@ const exportLeadActivityHistory = async (req, res) => {
     await workbook.xlsx.write(res);
     res.end();
   } catch (error) {
+    console.error("Export Lead Activity Error:", error);
+
     if (!res.headersSent) {
       return res.status(400).json({
         success: false,

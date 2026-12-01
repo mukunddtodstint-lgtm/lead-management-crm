@@ -3,8 +3,8 @@ const Lead = require("../models/Lead");
 const User = require("../models/user");
 const Company = require("../models/company");
 const GoogleSheet = require("../models/GoogleSheet");
-const mongoose = require("mongoose");
 const LeadAssignmentHistory = require("../models/LeadAssignmentHistory");
+const mongoose = require("mongoose");
 
 // ==========================================
 // DEFAULT LEAD FIELD SETTINGS
@@ -21,27 +21,16 @@ const defaultLeadFieldSettings = {
 };
 
 // ==========================================
-// HELPER: ESCAPE SEARCH REGEX
+// HELPERS
 // ==========================================
 
 const escapeRegex = (value) =>
   String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-// ==========================================
-// HELPER: VALIDATE LEAD IDS
-// ==========================================
-
-const validateLeadIds = (leadIds) => {
-  return (
-    Array.isArray(leadIds) &&
-    leadIds.length > 0 &&
-    leadIds.every((id) => mongoose.Types.ObjectId.isValid(id))
-  );
-};
-
-// ==========================================
-// HELPER: GET LATEST IMPORT BATCH
-// ==========================================
+const validateLeadIds = (leadIds) =>
+  Array.isArray(leadIds) &&
+  leadIds.length > 0 &&
+  leadIds.every((id) => mongoose.Types.ObjectId.isValid(id));
 
 const getLatestBatchFilter = async (companyId) => {
   const sheets = await GoogleSheet.find({
@@ -52,9 +41,7 @@ const getLatestBatchFilter = async (companyId) => {
     .select("_id latestImportBatchId")
     .lean();
 
-  if (!sheets.length) {
-    return { _id: null };
-  }
+  if (!sheets.length) return { _id: null };
 
   return {
     $or: sheets.map((sheet) => ({
@@ -63,10 +50,6 @@ const getLatestBatchFilter = async (companyId) => {
     })),
   };
 };
-
-// ==========================================
-// HELPER: GET COMPANY FIELD SETTINGS
-// ==========================================
 
 const getCompanyFieldSettings = async (companyId) => {
   const company = await Company.findById(companyId)
@@ -79,10 +62,6 @@ const getCompanyFieldSettings = async (companyId) => {
   };
 };
 
-// ==========================================
-// HELPER: HIDE DISABLED LEAD FIELDS
-// ==========================================
-
 const filterLeadFields = (lead, settings) => {
   if (!lead) return lead;
 
@@ -94,19 +73,12 @@ const filterLeadFields = (lead, settings) => {
   const leadData = { ...(filteredLead.leadData || {}) };
 
   Object.keys(defaultLeadFieldSettings).forEach((field) => {
-    if (settings[field] === false) {
-      delete leadData[field];
-    }
+    if (settings[field] === false) delete leadData[field];
   });
 
   filteredLead.leadData = leadData;
-
   return filteredLead;
 };
-
-// ==========================================
-// HELPER: FIND ACTIVE SALES EXECUTIVE
-// ==========================================
 
 const findActiveExecutive = async (employeeId, companyId) => {
   return User.findOne({
@@ -118,7 +90,31 @@ const findActiveExecutive = async (employeeId, companyId) => {
 };
 
 // ==========================================
-// 1. SALES MANAGER: GET COMPANY LEADS
+// HELPER: SAVE ASSIGNMENT AUDIT
+// ==========================================
+
+const saveAssignmentHistory = async ({
+  companyId,
+  leadId,
+  action,
+  fromUser = null,
+  toUser = null,
+  performedBy,
+  eventAt,
+}) => {
+  return LeadAssignmentHistory.create({
+    companyId,
+    leadId,
+    action,
+    fromUser,
+    toUser,
+    performedBy,
+    eventAt: eventAt || new Date(),
+  });
+};
+
+// ==========================================
+// 1. GET COMPANY LEADS
 // ==========================================
 
 const getCompanyLeads = async (req, res) => {
@@ -178,7 +174,6 @@ const getCompanyLeads = async (req, res) => {
     }
 
     const filter = { $and: conditions };
-
     const totalLeads = await Lead.countDocuments(filter);
 
     const leads = await Lead.find(filter)
@@ -198,7 +193,6 @@ const getCompanyLeads = async (req, res) => {
     });
   } catch (error) {
     console.error("Get Company Leads Error:", error);
-
     return res.status(500).json({
       success: false,
       message: "Unable to fetch leads.",
@@ -207,12 +201,14 @@ const getCompanyLeads = async (req, res) => {
 };
 
 // ==========================================
-// 2. SALES MANAGER: ASSIGN UNASSIGNED LEADS
+// 2. ASSIGN LEADS
 // ==========================================
 
 const assignLeads = async (req, res) => {
   try {
     const { leadIds, employeeId } = req.body;
+    const companyId = req.user.companyId;
+    const managerId = req.user.userId;
 
     if (
       !validateLeadIds(leadIds) ||
@@ -225,10 +221,7 @@ const assignLeads = async (req, res) => {
       });
     }
 
-    const executive = await findActiveExecutive(
-      employeeId,
-      req.user.companyId
-    );
+    const executive = await findActiveExecutive(employeeId, companyId);
 
     if (!executive) {
       return res.status(404).json({
@@ -237,52 +230,87 @@ const assignLeads = async (req, res) => {
       });
     }
 
-    const latestBatchFilter = await getLatestBatchFilter(
-      req.user.companyId
-    );
+    const latestBatchFilter = await getLatestBatchFilter(companyId);
 
-    const result = await Lead.updateMany(
-      {
-        $and: [
-          {
-            _id: { $in: leadIds },
-            companyId: req.user.companyId,
-            assignedTo: null,
-          },
-          latestBatchFilter,
-        ],
-      },
-      {
-        $set: {
-          assignedTo: executive._id,
-          assignedAt: new Date(),
+    const eligibleLeads = await Lead.find({
+      $and: [
+        {
+          _id: { $in: leadIds },
+          companyId,
+          assignedTo: null,
         },
+        latestBatchFilter,
+      ],
+    }).select("_id");
+
+    let assignedCount = 0;
+    const errors = [];
+
+    for (const lead of eligibleLeads) {
+      const now = new Date();
+
+      const updatedLead = await Lead.findOneAndUpdate(
+        {
+          _id: lead._id,
+          companyId,
+          assignedTo: null,
+        },
+        {
+          $set: {
+            assignedTo: executive._id,
+            assignedAt: now,
+          },
+        },
+        { new: true }
+      );
+
+      if (!updatedLead) continue;
+
+      try {
+        await saveAssignmentHistory({
+          companyId,
+          leadId: lead._id,
+          action: "assigned",
+          fromUser: null,
+          toUser: executive._id,
+          performedBy: managerId,
+          eventAt: now,
+        });
+
+        assignedCount++;
+      } catch (historyError) {
+        // Do not hide audit-write failures in server logs.
+        console.error("Assignment audit save failed:", historyError);
+        errors.push(String(lead._id));
       }
-    );
+    }
 
     return res.status(200).json({
       success: true,
-      message: `${result.modifiedCount} leads assigned successfully.`,
-      assignedCount: result.modifiedCount,
-      skippedCount: leadIds.length - result.modifiedCount,
+      message: `${assignedCount} leads assigned successfully.`,
+      assignedCount,
+      skippedCount: leadIds.length - assignedCount,
+      auditFailedLeadIds: errors,
     });
   } catch (error) {
     console.error("Assign Leads Error:", error);
-
     return res.status(500).json({
       success: false,
       message: "Unable to assign leads.",
+      error: error.message,
     });
   }
 };
 
 // ==========================================
-// 3. SALES MANAGER: UNASSIGN LEADS
+// 3. UNASSIGN LEADS
 // ==========================================
 
 const unassignLeads = async (req, res) => {
   try {
     const { leadIds } = req.body;
+    const companyId = req.user.companyId;
+    const managerId = req.user.userId;
 
     if (!validateLeadIds(leadIds)) {
       return res.status(400).json({
@@ -291,52 +319,87 @@ const unassignLeads = async (req, res) => {
       });
     }
 
-    const latestBatchFilter = await getLatestBatchFilter(
-      req.user.companyId
-    );
+    const latestBatchFilter = await getLatestBatchFilter(companyId);
 
-    const result = await Lead.updateMany(
-      {
-        $and: [
-          {
-            _id: { $in: leadIds },
-            companyId: req.user.companyId,
-            assignedTo: { $ne: null },
-          },
-          latestBatchFilter,
-        ],
-      },
-      {
-        $set: {
-          assignedTo: null,
-          assignedAt: null,
+    const assignedLeads = await Lead.find({
+      $and: [
+        {
+          _id: { $in: leadIds },
+          companyId,
+          assignedTo: { $ne: null },
         },
+        latestBatchFilter,
+      ],
+    }).select("_id assignedTo");
+
+    let unassignedCount = 0;
+    const errors = [];
+
+    for (const lead of assignedLeads) {
+      const oldExecutiveId = lead.assignedTo;
+      const now = new Date();
+
+      const updatedLead = await Lead.findOneAndUpdate(
+        {
+          _id: lead._id,
+          companyId,
+          assignedTo: oldExecutiveId,
+        },
+        {
+          $set: {
+            assignedTo: null,
+            assignedAt: null,
+          },
+        },
+        { new: true }
+      );
+
+      if (!updatedLead) continue;
+
+      try {
+        await saveAssignmentHistory({
+          companyId,
+          leadId: lead._id,
+          action: "unassigned",
+          fromUser: oldExecutiveId,
+          toUser: null,
+          performedBy: managerId,
+          eventAt: now,
+        });
+
+        unassignedCount++;
+      } catch (historyError) {
+        console.error("Unassignment audit save failed:", historyError);
+        errors.push(String(lead._id));
       }
-    );
+    }
 
     return res.status(200).json({
       success: true,
-      message: `${result.modifiedCount} leads unassigned successfully.`,
-      unassignedCount: result.modifiedCount,
-      skippedCount: leadIds.length - result.modifiedCount,
+      message: `${unassignedCount} leads unassigned successfully.`,
+      unassignedCount,
+      skippedCount: leadIds.length - unassignedCount,
+      auditFailedLeadIds: errors,
     });
   } catch (error) {
     console.error("Unassign Leads Error:", error);
-
     return res.status(500).json({
       success: false,
       message: "Unable to unassign leads.",
+      error: error.message,
     });
   }
 };
 
 // ==========================================
-// 4. SALES MANAGER: REASSIGN LEADS
+// 4. REASSIGN LEADS
 // ==========================================
 
 const reassignLeads = async (req, res) => {
   try {
     const { leadIds, employeeId } = req.body;
+    const companyId = req.user.companyId;
+    const managerId = req.user.userId;
 
     if (
       !validateLeadIds(leadIds) ||
@@ -349,10 +412,7 @@ const reassignLeads = async (req, res) => {
       });
     }
 
-    const executive = await findActiveExecutive(
-      employeeId,
-      req.user.companyId
-    );
+    const executive = await findActiveExecutive(employeeId, companyId);
 
     if (!executive) {
       return res.status(404).json({
@@ -361,41 +421,79 @@ const reassignLeads = async (req, res) => {
       });
     }
 
-    const latestBatchFilter = await getLatestBatchFilter(
-      req.user.companyId
-    );
+    const latestBatchFilter = await getLatestBatchFilter(companyId);
 
-    const result = await Lead.updateMany(
-      {
-        $and: [
-          {
-            _id: { $in: leadIds },
-            companyId: req.user.companyId,
-            assignedTo: { $ne: null },
-          },
-          latestBatchFilter,
-        ],
-      },
-      {
-        $set: {
-          assignedTo: executive._id,
-          assignedAt: new Date(),
+    const assignedLeads = await Lead.find({
+      $and: [
+        {
+          _id: { $in: leadIds },
+          companyId,
+          assignedTo: { $ne: null },
         },
+        latestBatchFilter,
+      ],
+    }).select("_id assignedTo");
+
+    let reassignedCount = 0;
+    const errors = [];
+
+    for (const lead of assignedLeads) {
+      const oldExecutiveId = lead.assignedTo;
+
+      if (String(oldExecutiveId) === String(executive._id)) {
+        continue;
       }
-    );
+
+      const now = new Date();
+
+      const updatedLead = await Lead.findOneAndUpdate(
+        {
+          _id: lead._id,
+          companyId,
+          assignedTo: oldExecutiveId,
+        },
+        {
+          $set: {
+            assignedTo: executive._id,
+            assignedAt: now,
+          },
+        },
+        { new: true }
+      );
+
+      if (!updatedLead) continue;
+
+      try {
+        await saveAssignmentHistory({
+          companyId,
+          leadId: lead._id,
+          action: "reassigned",
+          fromUser: oldExecutiveId,
+          toUser: executive._id,
+          performedBy: managerId,
+          eventAt: now,
+        });
+
+        reassignedCount++;
+      } catch (historyError) {
+        console.error("Reassignment audit save failed:", historyError);
+        errors.push(String(lead._id));
+      }
+    }
 
     return res.status(200).json({
       success: true,
-      message: `${result.modifiedCount} leads reassigned successfully.`,
-      reassignedCount: result.modifiedCount,
-      skippedCount: leadIds.length - result.modifiedCount,
+      message: `${reassignedCount} leads reassigned successfully.`,
+      reassignedCount,
+      skippedCount: leadIds.length - reassignedCount,
+      auditFailedLeadIds: errors,
     });
   } catch (error) {
     console.error("Reassign Leads Error:", error);
-
     return res.status(500).json({
       success: false,
       message: "Unable to reassign leads.",
+      error: error.message,
     });
   }
 };
@@ -416,9 +514,7 @@ const getMyLeads = async (req, res) => {
     const pageNumber = Math.max(1, Number(page) || 1);
     const pageSize = Math.min(100, Math.max(1, Number(limit) || 20));
 
-    const settings = await getCompanyFieldSettings(
-      req.user.companyId
-    );
+    const settings = await getCompanyFieldSettings(req.user.companyId);
 
     const filter = {
       companyId: req.user.companyId,
@@ -488,7 +584,6 @@ const getMyLeads = async (req, res) => {
     });
   } catch (error) {
     console.error("Get My Leads Error:", error);
-
     return res.status(500).json({
       success: false,
       message: "Unable to fetch your assigned leads.",
@@ -509,7 +604,6 @@ const getMyLeadStats = async (req, res) => {
 
     const [totalAssigned, usedLeads] = await Promise.all([
       Lead.countDocuments(baseFilter),
-
       Lead.countDocuments({
         ...baseFilter,
         $or: [
@@ -519,10 +613,7 @@ const getMyLeadStats = async (req, res) => {
       }),
     ]);
 
-    const remainingLeads = Math.max(
-      0,
-      totalAssigned - usedLeads
-    );
+    const remainingLeads = Math.max(0, totalAssigned - usedLeads);
 
     return res.status(200).json({
       success: true,
@@ -534,7 +625,6 @@ const getMyLeadStats = async (req, res) => {
     });
   } catch (error) {
     console.error("Get My Lead Stats Error:", error);
-
     return res.status(500).json({
       success: false,
       message: "Unable to fetch lead statistics.",
@@ -579,8 +669,6 @@ const updateMyLead = async (req, res) => {
       });
     }
 
-    const status = rawStatus;
-
     const remarks = String(
       req.body?.remarks ??
       req.body?.remark ??
@@ -603,7 +691,7 @@ const updateMyLead = async (req, res) => {
 
     let followUpDate = null;
 
-    if (status !== "converted" && rawFollowUpDate) {
+    if (rawStatus !== "converted" && rawFollowUpDate) {
       followUpDate = new Date(rawFollowUpDate);
 
       if (Number.isNaN(followUpDate.getTime())) {
@@ -629,20 +717,14 @@ const updateMyLead = async (req, res) => {
 
     const now = new Date();
 
-    // Set only once: first successful work on this lead
-    if (!lead.firstWorkedAt) {
-      lead.firstWorkedAt = now;
-    }
+    if (!lead.firstWorkedAt) lead.firstWorkedAt = now;
 
-    // Update current lead details
-    lead.status = status;
+    lead.status = rawStatus;
     lead.remarks = remarks;
     lead.nextFollowUpDate = followUpDate;
 
-    if (status === "converted") {
-      if (!lead.convertedAt) {
-        lead.convertedAt = now;
-      }
+    if (rawStatus === "converted") {
+      if (!lead.convertedAt) lead.convertedAt = now;
     } else {
       lead.convertedAt = null;
     }
@@ -651,9 +733,8 @@ const updateMyLead = async (req, res) => {
       lead.activityHistory = [];
     }
 
-    // Save every update in activity history
     lead.activityHistory.push({
-      status,
+      status: rawStatus,
       remarks,
       updatedBy: req.user.userId,
       nextFollowUpDate: followUpDate,
@@ -662,20 +743,17 @@ const updateMyLead = async (req, res) => {
 
     await lead.save();
 
-    const settings = await getCompanyFieldSettings(
-      req.user.companyId
-    );
-
+    const settings = await getCompanyFieldSettings(req.user.companyId);
     const updatedLead = filterLeadFields(lead, settings);
 
     return res.status(200).json({
       success: true,
       message:
-        status === "converted"
+        rawStatus === "converted"
           ? "Lead marked as converted successfully."
-          : status === "qualified"
+          : rawStatus === "qualified"
           ? "Lead marked as qualified successfully."
-          : status === "not_qualified"
+          : rawStatus === "not_qualified"
           ? "Lead marked as not qualified successfully."
           : "Lead marked as not connected successfully.",
       lead: updatedLead,
@@ -700,7 +778,7 @@ const updateMyLead = async (req, res) => {
 };
 
 // ==========================================
-// 8. SALES MANAGER: GET LEAD ACTIVITY HISTORY
+// 8. SALES MANAGER: GET LEAD HISTORY
 // ==========================================
 
 const getLeadHistory = async (req, res) => {
@@ -729,6 +807,16 @@ const getLeadHistory = async (req, res) => {
       });
     }
 
+    const assignmentHistory = await LeadAssignmentHistory.find({
+      companyId: req.user.companyId,
+      leadId: lead._id,
+    })
+      .populate("fromUser", "name employeeId")
+      .populate("toUser", "name employeeId")
+      .populate("performedBy", "name employeeId")
+      .sort({ eventAt: -1 })
+      .lean();
+
     return res.status(200).json({
       success: true,
       lead: {
@@ -741,14 +829,14 @@ const getLeadHistory = async (req, res) => {
         convertedAt: lead.convertedAt,
         firstWorkedAt: lead.firstWorkedAt,
         activityHistory: lead.activityHistory || [],
+        assignmentHistory,
       },
     });
   } catch (error) {
     console.error("Get Lead History Error:", error);
-
     return res.status(500).json({
       success: false,
-      message: "Unable to fetch lead activity history.",
+      message: "Unable to fetch lead history.",
     });
   }
 };

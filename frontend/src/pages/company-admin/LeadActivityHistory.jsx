@@ -15,21 +15,36 @@ const getLocalDate = (date) => {
   return `${year}-${month}-${day}`;
 };
 
-const getUsersArray = (response) => {
-  const data = response?.data;
+// ==========================================
+// USERS RESPONSE HELPER
+// ==========================================
 
-  if (Array.isArray(data)) return data;
+const getUsersArray = (response) => {
+  const data = response?.data || response;
+
+  if (Array.isArray(data?.employees)) return data.employees;
   if (Array.isArray(data?.users)) return data.users;
   if (Array.isArray(data?.data)) return data.data;
+  if (Array.isArray(data)) return data;
 
   return [];
 };
 
+// ==========================================
+// USER NAME
+// ==========================================
+
 const getUserName = (user) => {
   if (!user) return "—";
 
+  if (typeof user === "string") return user;
+
   return user.name || user.employeeId || "Unknown";
 };
+
+// ==========================================
+// DATE FORMAT
+// ==========================================
 
 const formatDate = (value) => {
   if (!value) return "—";
@@ -47,10 +62,16 @@ const formatDate = (value) => {
   });
 };
 
+// ==========================================
+// LEAD DATA
+// ==========================================
+
 const getLeadValue = (leadData, keys) => {
   for (const key of keys) {
-    if (leadData?.[key]) {
-      return leadData[key];
+    const value = leadData?.[key];
+
+    if (value !== undefined && value !== null && value !== "") {
+      return value;
     }
   }
 
@@ -73,7 +94,7 @@ export default function LeadActivityHistory() {
 
   const [toDate, setToDate] = useState(today);
 
-  const [executiveId, setExecutiveId] = useState("");
+  const [executiveId, setExecutiveId] = useState("all");
   const [type, setType] = useState("all");
   const [status, setStatus] = useState("all");
 
@@ -86,7 +107,6 @@ export default function LeadActivityHistory() {
 
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
-
   const [error, setError] = useState("");
 
   const limit = 25;
@@ -95,16 +115,23 @@ export default function LeadActivityHistory() {
   // BUILD API PARAMETERS
   // ==========================================
 
-  const buildParams = () => {
-    const startDate = new Date(`${fromDate}T00:00:00`);
-    const endDate = new Date(`${toDate}T23:59:59.999`);
+  const buildParams = (filters = {}) => {
+    const selectedFrom = filters.fromDate ?? fromDate;
+    const selectedTo = filters.toDate ?? toDate;
+    const selectedExecutive = filters.executiveId ?? executiveId;
+    const selectedType = filters.type ?? type;
+    const selectedStatus = filters.status ?? status;
 
     return {
-      from: startDate.toISOString(),
-      to: endDate.toISOString(),
-      executiveId: executiveId || undefined,
-      type,
-      status: type === "assignment" ? "all" : status,
+      // Backend expects YYYY-MM-DD
+      from: selectedFrom,
+      to: selectedTo,
+      executiveId: selectedExecutive || "all",
+      type: selectedType,
+      status:
+        selectedType === "assignment"
+          ? "all"
+          : selectedStatus,
     };
   };
 
@@ -114,20 +141,32 @@ export default function LeadActivityHistory() {
 
   const fetchExecutives = async () => {
     try {
-      const response = await api.get("/users");
+      const response = await api.get("/users", {
+        params: {
+          role: "sales",
+        },
+      });
 
       const users = getUsersArray(response);
 
-      setExecutives(
-        users.filter((user) =>
-          ["sales", "sales_executive"].includes(
-            String(user.role || "").toLowerCase()
-          )
-        )
+      const salesExecutives = users.filter(
+        (user) =>
+          String(user.role || "").toLowerCase() === "sales"
+      );
+
+      setExecutives(salesExecutives);
+
+      console.log(
+        "Sales Executives Loaded:",
+        salesExecutives
       );
     } catch (err) {
-      console.error("Fetch Executives Error:", err);
-      console.error("Executives API Response:", err.response?.data);
+      console.error(
+        "Fetch Executives Error:",
+        err.response?.data || err.message
+      );
+
+      setExecutives([]);
     }
   };
 
@@ -135,13 +174,19 @@ export default function LeadActivityHistory() {
   // FETCH ACTIVITY HISTORY
   // ==========================================
 
-  const fetchHistory = async (requestedPage = 1) => {
-    if (!fromDate || !toDate) {
+  const fetchHistory = async (
+    requestedPage = 1,
+    filters = {}
+  ) => {
+    const selectedFrom = filters.fromDate ?? fromDate;
+    const selectedTo = filters.toDate ?? toDate;
+
+    if (!selectedFrom || !selectedTo) {
       setError("Please select both dates.");
       return;
     }
 
-    if (fromDate > toDate) {
+    if (selectedFrom > selectedTo) {
       setError("From date cannot be after To date.");
       return;
     }
@@ -150,34 +195,39 @@ export default function LeadActivityHistory() {
       setLoading(true);
       setError("");
 
+      const params = buildParams(filters);
+
       const response = await api.get(
         "/leads/activity-history",
         {
           params: {
-            ...buildParams(),
+            ...params,
             page: requestedPage,
             limit,
           },
         }
       );
 
-      console.log("Lead Activity History Response:", response.data);
-
       const data = response.data;
 
+      console.log("Lead Activity History:", data);
+
       setEvents(
-        Array.isArray(data.events) ? data.events : []
+        Array.isArray(data.events)
+          ? data.events
+          : []
       );
 
       setTotal(data.total || 0);
       setPage(data.page || requestedPage);
-      setTotalPages(Math.max(data.totalPages || 1, 1));
-
+      setTotalPages(
+        Math.max(data.totalPages || 1, 1)
+      );
     } catch (err) {
-      console.error("Lead Activity History Error:", err);
-      console.error("Backend Response:", err.response?.data);
-      console.error("HTTP Status:", err.response?.status);
-      console.error("Request URL:", err.config?.url);
+      console.error(
+        "Lead Activity History Error:",
+        err.response?.data || err.message
+      );
 
       setError(
         err.response?.data?.message ||
@@ -187,8 +237,8 @@ export default function LeadActivityHistory() {
 
       setEvents([]);
       setTotal(0);
+      setPage(1);
       setTotalPages(1);
-
     } finally {
       setLoading(false);
     }
@@ -219,16 +269,22 @@ export default function LeadActivityHistory() {
     const previous = new Date();
     previous.setDate(previous.getDate() - 7);
 
-    setFromDate(getLocalDate(previous));
-    setToDate(getLocalDate(new Date()));
+    const resetFrom = getLocalDate(previous);
+    const resetTo = getLocalDate(new Date());
 
-    setExecutiveId("");
+    setFromDate(resetFrom);
+    setToDate(resetTo);
+    setExecutiveId("all");
     setType("all");
     setStatus("all");
 
-    setTimeout(() => {
-      fetchHistory(1);
-    }, 0);
+    fetchHistory(1, {
+      fromDate: resetFrom,
+      toDate: resetTo,
+      executiveId: "all",
+      type: "all",
+      status: "all",
+    });
   };
 
   // ==========================================
@@ -259,11 +315,9 @@ export default function LeadActivityHistory() {
       });
 
       const url = window.URL.createObjectURL(blob);
-
       const link = document.createElement("a");
 
       link.href = url;
-
       link.download =
         `lead-activity-${fromDate}-to-${toDate}.xlsx`;
 
@@ -272,7 +326,6 @@ export default function LeadActivityHistory() {
       link.remove();
 
       window.URL.revokeObjectURL(url);
-
     } catch (err) {
       console.error("Excel Export Error:", err);
 
@@ -280,7 +333,6 @@ export default function LeadActivityHistory() {
         err.response?.data?.message ||
         "Unable to download Excel report."
       );
-
     } finally {
       setExporting(false);
     }
@@ -366,14 +418,17 @@ export default function LeadActivityHistory() {
             value={executiveId}
             onChange={(e) => setExecutiveId(e.target.value)}
           >
-            <option value="">All Executives</option>
+            <option value="all">All Sales Executives</option>
 
             {executives.map((user) => (
               <option
                 key={user._id}
                 value={user._id}
               >
-                {user.name || user.employeeId || user._id}
+                {user.name || "Unnamed Executive"}
+                {user.employeeId
+                  ? ` (${user.employeeId})`
+                  : ""}
               </option>
             ))}
           </select>
@@ -487,20 +542,17 @@ export default function LeadActivityHistory() {
                   Loading activity history...
                 </td>
               </tr>
-
             ) : events.length === 0 ? (
               <tr>
                 <td colSpan="9" className="lah-empty">
                   No activity records found for this date range.
                 </td>
               </tr>
-
             ) : (
               events.map((event, index) => (
                 <tr
                   key={`${event.type}-${event.leadId}-${event.eventAt}-${index}`}
                 >
-
                   <td>
                     {formatDate(event.eventAt)}
                   </td>
@@ -554,7 +606,6 @@ export default function LeadActivityHistory() {
                   <td>
                     {formatDate(event.nextFollowUpDate)}
                   </td>
-
                 </tr>
               ))
             )}
