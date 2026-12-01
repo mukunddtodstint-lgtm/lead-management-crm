@@ -1,0 +1,176 @@
+
+.my-activity-page {
+  width: 100%;
+  padding: 20px;
+  background: #fff;
+  border-radius: 12px;
+  box-sizing: border-box;
+}
+
+.my-activity-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 20px;
+}
+
+.my-activity-heading h2 {
+  margin: 0 0 6px;
+  color: #20202a;
+  font-size: 20px;
+}
+
+.my-activity-heading p {
+  margin: 0;
+  color: #687080;
+  font-size: 13px;
+}
+
+.my-activity-export,
+.my-activity-filters button {
+  border: none;
+  border-radius: 6px;
+  padding: 10px 16px;
+  background: #a30d28;
+  color: #fff;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.my-activity-export:disabled,
+.my-activity-filters button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.my-activity-filters {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 15px;
+  margin-bottom: 15px;
+  background: #f7f7f9;
+  border-radius: 8px;
+}
+
+.my-activity-filters div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.my-activity-filters label {
+  color: #343844;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.my-activity-filters input {
+  min-width: 175px;
+  padding: 9px;
+  border: 1px solid #d9dce3;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.my-activity-summary {
+  margin: 12px 0;
+  color: #333;
+  font-size: 14px;
+}
+
+.my-activity-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.my-activity-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.my-activity-table th {
+  padding: 13px 10px;
+  background: #f1f2f5;
+  color: #303441;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.my-activity-table td {
+  padding: 13px 10px;
+  border-bottom: 1px solid #e8e9ed;
+  color: #343844;
+  vertical-align: top;
+}
+
+.my-activity-status {
+  display: inline-block;
+  padding: 5px 9px;
+  border-radius: 20px;
+  background: #f1f1f1;
+  color: #333;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+
+.my-activity-empty {
+  padding: 25px !important;
+  text-align: center;
+  color: #777 !important;
+}
+
+.my-activity-error {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #fff0f0;
+  color: #a30d28;
+  font-size: 13px;
+}
+
+.my-activity-pagination {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 15px;
+  margin-top: 18px;
+  font-size: 13px;
+}
+
+.my-activity-pagination button {
+  padding: 8px 13px;
+  border: 1px solid #d9dce3;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.my-activity-pagination button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+  .my-activity-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .my-activity-filters {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .my-activity-filters input {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .my-activity-filters button {
+    width: 100%;
+  }
+}

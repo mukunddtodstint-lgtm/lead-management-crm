@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import api from "../../services/api";
 import FollowUps from "../company-admin/FollowUps";
+import MyActivityHistory from "./MyActivityHistory";
 
 import "./SalesExecutiveDashboard.css";
 
@@ -380,6 +381,23 @@ function SalesExecutiveDashboard({ onLogout, user }) {
           Follow-ups
         </button>
 
+
+        <button
+  className={
+    activeView === "history"
+      ? "sales-view-btn active"
+      : "sales-view-btn"
+  }
+  onClick={() => {
+    setActiveView("history");
+    setSelectedLead(null);
+    setMessage("");
+  }}
+>
+  <ClipboardList size={18} />
+  My Activity History
+</button>
+
       </div>
 
       {/* FOLLOW-UPS */}
@@ -388,10 +406,18 @@ function SalesExecutiveDashboard({ onLogout, user }) {
         <FollowUps />
       )}
 
+      {activeView === "history" && (
+  <MyActivityHistory />
+)}
+
+      
+
       {/* MY ASSIGNED LEADS */}
 
       {activeView === "leads" && (
         <>
+
+        
 
           {/* STATISTICS */}
 
@@ -434,6 +460,8 @@ function SalesExecutiveDashboard({ onLogout, user }) {
   </div>
 
           </div>
+
+          
 
           {/* ERROR MESSAGE */}
 
