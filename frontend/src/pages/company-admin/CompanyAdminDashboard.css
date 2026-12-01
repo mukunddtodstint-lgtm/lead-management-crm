@@ -10,28 +10,66 @@
   font-family: Arial, sans-serif;
 }
 
-/* Sidebar */
+/* ==========================================
+   SIDEBAR
+========================================== */
 
 .admin-sidebar {
   width: 260px;
   min-width: 260px;
+  height: 100vh;
+  max-height: 100vh;
+
   background: #20202a;
   color: #ffffff;
+
   display: flex;
   flex-direction: column;
+
   padding: 25px 16px;
+
   position: fixed;
   top: 0;
   bottom: 0;
   left: 0;
+
   z-index: 100;
+
+  /* Sidebar Scrolling */
+  overflow-y: auto;
+  overflow-x: hidden;
+
+  scrollbar-width: thin;
+  scrollbar-color: #555 #20202a;
 }
+
+/* Chrome, Edge, Safari Scrollbar */
+
+.admin-sidebar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.admin-sidebar::-webkit-scrollbar-track {
+  background: #20202a;
+}
+
+.admin-sidebar::-webkit-scrollbar-thumb {
+  background: #555;
+  border-radius: 10px;
+}
+
+.admin-sidebar::-webkit-scrollbar-thumb:hover {
+  background: #888;
+}
+
+/* Brand */
 
 .admin-brand {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 12px 28px;
+  flex-shrink: 0;
 }
 
 .admin-brand h2 {
@@ -52,26 +90,36 @@
   cursor: pointer;
 }
 
-/* Profile */
+/* ==========================================
+   PROFILE
+========================================== */
 
 .admin-profile {
   display: flex;
   align-items: center;
   gap: 12px;
+
   padding: 17px 12px;
+
   border-top: 1px solid #3a3a45;
   border-bottom: 1px solid #3a3a45;
+
   margin-bottom: 25px;
+  flex-shrink: 0;
 }
 
 .profile-avatar {
   width: 42px;
   height: 42px;
+  min-width: 42px;
+
   background: #980d20;
   border-radius: 50%;
+
   display: flex;
   align-items: center;
   justify-content: center;
+
   font-size: 19px;
   font-weight: bold;
 }
@@ -87,35 +135,48 @@
   margin: 0;
 }
 
-/* Navigation */
+/* ==========================================
+   NAVIGATION
+========================================== */
 
 .nav-heading {
   color: #8d8d9b;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.2px;
+
   padding: 0 12px;
   margin-bottom: 12px;
+
+  flex-shrink: 0;
 }
 
 .admin-navigation {
   display: flex;
   flex-direction: column;
   gap: 7px;
+
+  flex-shrink: 0;
 }
 
 .admin-nav-item {
   width: 100%;
+
   display: flex;
   align-items: center;
   gap: 13px;
+
   padding: 13px 12px;
+
   color: #c7c7d0;
   background: transparent;
+
   border: none;
   border-radius: 8px;
+
   cursor: pointer;
   text-align: left;
+
   font-size: 13px;
   transition: 0.2s;
 }
@@ -131,23 +192,33 @@
   font-weight: 600;
 }
 
-/* Logout */
+/* ==========================================
+   LOGOUT
+========================================== */
 
 .admin-logout {
   display: flex;
   align-items: center;
   gap: 12px;
+
   margin-top: auto;
   padding: 13px 12px;
+
   background: transparent;
   color: #f1b4bc;
+
   border: none;
   border-top: 1px solid #3a3a45;
+
   cursor: pointer;
   font-size: 13px;
+
+  flex-shrink: 0;
 }
 
-/* Main */
+/* ==========================================
+   MAIN CONTENT
+========================================== */
 
 .admin-main {
   width: calc(100% - 260px);
@@ -157,10 +228,13 @@
 .admin-topbar {
   min-height: 85px;
   padding: 18px 32px;
+
   background: #ffffff;
+
   display: flex;
   align-items: center;
   gap: 16px;
+
   border-bottom: 1px solid #e9e9ef;
 }
 
@@ -187,6 +261,10 @@
   padding: 32px;
 }
 
+/* ==========================================
+   WELCOME SECTION
+========================================== */
+
 .welcome-section {
   margin-bottom: 28px;
 }
@@ -203,7 +281,9 @@
   margin: 0;
 }
 
-/* Statistics */
+/* ==========================================
+   STATISTICS
+========================================== */
 
 .admin-stats {
   display: grid;
@@ -215,8 +295,10 @@
 .admin-stat-card {
   background: #ffffff;
   padding: 23px;
+
   border-radius: 12px;
   border: 1px solid #ececf1;
+
   box-shadow: 0 3px 12px rgba(0, 0, 0, 0.03);
 }
 
@@ -237,14 +319,19 @@
   margin: 0;
 }
 
-/* Welcome Card */
+/* ==========================================
+   WELCOME CARD
+========================================== */
 
 .admin-welcome-card,
 .admin-placeholder {
   background: #ffffff;
+
   border: 1px solid #ececf1;
   border-radius: 12px;
+
   padding: 30px;
+
   box-shadow: 0 3px 12px rgba(0, 0, 0, 0.03);
 }
 
@@ -261,45 +348,50 @@
   line-height: 1.7;
 }
 
-/* Mobile */
+/* ==========================================
+   TABLET RESPONSIVE
+========================================== */
 
-
-/* Admin Sidebar Scrolling Fix */
-
-.admin-sidebar {
-  height: 100vh;
-  max-height: 100vh;
-  overflow-y: auto;
-  overflow-x: hidden;
-  scrollbar-width: thin;
-  scrollbar-color: #555 #20202a;
+@media (max-width: 1100px) {
+  .admin-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
-/* Chrome, Edge, Safari */
+/* ==========================================
+   MOBILE RESPONSIVE
+========================================== */
 
-.admin-sidebar::-webkit-scrollbar {
-  width: 6px;
-}
+@media (max-width: 768px) {
+  .admin-sidebar {
+    width: 260px;
+    min-width: 260px;
 
-.admin-sidebar::-webkit-scrollbar-track {
-  background: #20202a;
-}
+    height: 100vh;
+    max-height: 100vh;
 
-.admin-sidebar::-webkit-scrollbar-thumb {
-  background: #555;
-  border-radius: 10px;
-}
+    transform: translateX(-100%);
+    transition: transform 0.3s ease;
+  }
 
-.admin-sidebar::-webkit-scrollbar-thumb:hover {
-  background: #888;
-}
+  .admin-sidebar.open {
+    transform: translateX(0);
+  }
 
-/* Keep Logout at Bottom */
+  .close-sidebar,
+  .menu-toggle {
+    display: block;
+  }
 
-.admin-logout {
-  flex-shrink: 0;
-}
+  .sidebar-overlay {
+    display: block;
 
+    position: fixed;
+    inset: 0;
+
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 99;
+  }
 
   .admin-main {
     width: 100%;
