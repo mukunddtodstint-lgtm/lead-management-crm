@@ -1,0 +1,224 @@
+
+.lah-page {
+  padding: 24px;
+  width: 100%;
+  color: #20202a;
+}
+
+.lah-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.lah-header h2 {
+  margin: 0 0 6px;
+  font-size: 24px;
+}
+
+.lah-header p {
+  margin: 0;
+  color: #777;
+}
+
+.lah-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 14px;
+  padding: 18px;
+  background: #fff;
+  border: 1px solid #e8e8e8;
+  border-radius: 10px;
+  margin-bottom: 20px;
+}
+
+.lah-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 145px;
+  flex: 1;
+}
+
+.lah-filter label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.lah-filter input,
+.lah-filter select {
+  width: 100%;
+  min-height: 40px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 8px 10px;
+  background: #fff;
+}
+
+.lah-search-btn,
+.lah-export-btn {
+  border: none;
+  border-radius: 6px;
+  padding: 11px 18px;
+  min-height: 40px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.lah-search-btn {
+  background: #20202a;
+  color: white;
+}
+
+.lah-export-btn {
+  background: #980d20;
+  color: white;
+}
+
+.lah-search-btn:disabled,
+.lah-export-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.lah-summary {
+  display: flex;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.lah-summary-card {
+  background: white;
+  border: 1px solid #e8e8e8;
+  border-radius: 8px;
+  padding: 16px 20px;
+  min-width: 150px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lah-summary-card span {
+  color: #777;
+  font-size: 13px;
+}
+
+.lah-summary-card strong {
+  font-size: 23px;
+}
+
+.lah-table-wrapper {
+  overflow-x: auto;
+  background: white;
+  border: 1px solid #e8e8e8;
+  border-radius: 9px;
+}
+
+.lah-table {
+  width: 100%;
+  min-width: 1100px;
+  border-collapse: collapse;
+}
+
+.lah-table th,
+.lah-table td {
+  padding: 13px 12px;
+  text-align: left;
+  border-bottom: 1px solid #eee;
+  font-size: 13px;
+  vertical-align: top;
+}
+
+.lah-table th {
+  background: #f8f8f8;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.lah-table td small {
+  display: block;
+  margin-top: 5px;
+  color: #777;
+}
+
+.lah-type {
+  display: inline-block;
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: #eee;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.lah-type.assignment {
+  background: #fff0d7;
+  color: #805000;
+}
+
+.lah-type.activity {
+  background: #e7f1ff;
+  color: #174f8c;
+}
+
+.lah-empty {
+  text-align: center !important;
+  padding: 35px !important;
+  color: #777;
+}
+
+.lah-error {
+  padding: 12px 15px;
+  background: #fff0f0;
+  border: 1px solid #f0caca;
+  color: #a40000;
+  border-radius: 6px;
+  margin-bottom: 15px;
+}
+
+.lah-pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 18px;
+  padding: 20px;
+}
+
+.lah-pagination button {
+  padding: 9px 15px;
+  border: 1px solid #ddd;
+  border-radius: 5px;
+  background: white;
+  cursor: pointer;
+}
+
+.lah-pagination button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+@media (max-width: 700px) {
+  .lah-page {
+    padding: 12px;
+  }
+
+  .lah-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .lah-filters {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .lah-filter {
+    width: 100%;
+  }
+
+  .lah-summary {
+    flex-wrap: wrap;
+  }
+}

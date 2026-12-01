@@ -14,21 +14,115 @@ const {
 } = require("../controllers/leadController");
 
 const {
+  getLeadActivityHistory,
+  exportLeadActivityHistory,
+} = require("../controllers/leadActivityController");
+
+const {
   protect,
   authorize,
 } = require("../middleware/authMiddleware");
 
-// Sales Executive routes
-router.get("/my-leads", protect, authorize("sales"), getMyLeads);
-router.get("/my-stats", protect, authorize("sales"), getMyLeadStats);
-router.patch("/:id/update", protect, authorize("sales"), updateMyLead);
+// ==========================================
+// SALES EXECUTIVE ROUTES
+// ==========================================
 
-// Sales Manager routes
-router.get("/:id/history", protect, authorize("sales_manager"), getLeadHistory);
-router.get("/", protect, authorize("sales_manager"), getCompanyLeads);
+router.get(
+  "/my-leads",
+  protect,
+  authorize("sales"),
+  getMyLeads
+);
 
-router.post("/assign", protect, authorize("sales_manager"), assignLeads);
-router.patch("/unassign", protect, authorize("sales_manager"), unassignLeads);
-router.patch("/reassign", protect, authorize("sales_manager"), reassignLeads);
+router.get(
+  "/my-stats",
+  protect,
+  authorize("sales"),
+  getMyLeadStats
+);
+
+router.patch(
+  "/:id/update",
+  protect,
+  authorize("sales"),
+  updateMyLead
+);
+
+// ==========================================
+// SALES MANAGER - ACTIVITY HISTORY
+// ==========================================
+
+router.get(
+  "/activity-history",
+  protect,
+  authorize("sales_manager"),
+  getLeadActivityHistory
+);
+
+// ==========================================
+// SALES MANAGER - EXCEL EXPORT
+// ==========================================
+
+router.get(
+  "/export",
+  protect,
+  authorize("sales_manager"),
+  exportLeadActivityHistory
+);
+
+// ==========================================
+// SALES MANAGER - INDIVIDUAL LEAD HISTORY
+// ==========================================
+
+router.get(
+  "/:id/history",
+  protect,
+  authorize("sales_manager"),
+  getLeadHistory
+);
+
+// ==========================================
+// SALES MANAGER - ALL LEADS
+// ==========================================
+
+router.get(
+  "/",
+  protect,
+  authorize("sales_manager"),
+  getCompanyLeads
+);
+
+// ==========================================
+// SALES MANAGER - ASSIGN LEADS
+// ==========================================
+
+router.post(
+  "/assign",
+  protect,
+  authorize("sales_manager"),
+  assignLeads
+);
+
+// ==========================================
+// SALES MANAGER - UNASSIGN LEADS
+// ==========================================
+
+router.patch(
+  "/unassign",
+  protect,
+  authorize("sales_manager"),
+  unassignLeads
+);
+
+// ==========================================
+// SALES MANAGER - REASSIGN LEADS
+// ==========================================
+
+router.patch(
+  "/reassign",
+  protect,
+  authorize("sales_manager"),
+  reassignLeads
+);
 
 module.exports = router;

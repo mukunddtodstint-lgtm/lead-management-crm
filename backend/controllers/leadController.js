@@ -4,6 +4,7 @@ const User = require("../models/user");
 const Company = require("../models/company");
 const GoogleSheet = require("../models/GoogleSheet");
 const mongoose = require("mongoose");
+const LeadAssignmentHistory = require("../models/LeadAssignmentHistory");
 
 // ==========================================
 // DEFAULT LEAD FIELD SETTINGS

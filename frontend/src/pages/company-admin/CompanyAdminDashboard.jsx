@@ -1,6 +1,7 @@
 
 import { useState } from "react";
 
+import LeadActivityHistory from "./LeadActivityHistory";
 import AddEmployee from "./AddEmployee";
 import SalesExecutives from "./SalesExecutives";
 import GoogleSheets from "./GoogleSheets";
@@ -23,6 +24,7 @@ import {
   Menu,
   X,
   CalendarDays,
+  History,
 } from "lucide-react";
 
 import "./CompanyAdminDashboard.css";
@@ -39,25 +41,30 @@ function CompanyAdminDashboard({ onLogout }) {
   const isManager = user.role === "sales_manager";
 
   // Company CEO Menu
- const ceoMenuItems = [
-  { name: "Dashboard", icon: LayoutDashboard },
-  { name: "Add Sales Manager", icon: UserPlus },
-  { name: "Monthly Sales Performance", icon: BarChart3 },
-  { name: "Reports & Analytics", icon: BarChart3 },
-];
+  const ceoMenuItems = [
+    { name: "Dashboard", icon: LayoutDashboard },
+    { name: "Add Sales Manager", icon: UserPlus },
+    { name: "Monthly Sales Performance", icon: BarChart3 },
+    { name: "Reports & Analytics", icon: BarChart3 },
+  ];
 
   // Sales Manager Menu
   const managerMenuItems = [
-  { name: "Dashboard", icon: LayoutDashboard },
-  { name: "Sales Executives", icon: Users },
-  { name: "Add Employee", icon: UserPlus },
-  { name: "Google Sheets", icon: Database },
-  { name: "All Leads", icon: ClipboardList },
-  { name: "Lead Assignment", icon: UserPlus },
-  { name: "Monthly Sales Performance", icon: BarChart3 },
-  { name: "Reports & Analytics", icon: BarChart3 },
-  { name: "Follow-ups", icon: CalendarDays },
-];
+    { name: "Dashboard", icon: LayoutDashboard },
+    { name: "Sales Executives", icon: Users },
+    { name: "Add Employee", icon: UserPlus },
+    { name: "Google Sheets", icon: Database },
+    { name: "All Leads", icon: ClipboardList },
+    { name: "Lead Assignment", icon: UserPlus },
+
+    // NEW: Lead Activity & History
+    { name: "Lead Activity & History", icon: History },
+
+    { name: "Monthly Sales Performance", icon: BarChart3 },
+    { name: "Reports & Analytics", icon: BarChart3 },
+    { name: "Follow-ups", icon: CalendarDays },
+  ];
+
   // Select menu according to role
   const menuItems = isCEO
     ? ceoMenuItems
@@ -209,11 +216,10 @@ function CompanyAdminDashboard({ onLogout }) {
         {/* Page Content */}
         <section className="admin-content">
 
-          {/* Dashboard */}
           {/* Dashboard - CEO and Sales Manager */}
-{currentPage === "Dashboard" && (
-  <DashboardOverview />
-)}
+          {currentPage === "Dashboard" && (
+            <DashboardOverview />
+          )}
 
           {/* Add Sales Manager - CEO Only */}
           {currentPage === "Add Sales Manager" && isCEO && (
@@ -245,11 +251,16 @@ function CompanyAdminDashboard({ onLogout }) {
             <LeadAssignment />
           )}
 
+          {/* NEW: Lead Activity & History - Sales Manager Only */}
+          {currentPage === "Lead Activity & History" && isManager && (
+            <LeadActivityHistory />
+          )}
+
           {/* Monthly Sales Performance - CEO and Sales Manager */}
-{currentPage === "Monthly Sales Performance" &&
-  (isCEO || isManager) && (
-    <MonthlyPerformance />
-  )}
+          {currentPage === "Monthly Sales Performance" &&
+            (isCEO || isManager) && (
+              <MonthlyPerformance />
+            )}
 
           {/* Reports - CEO and Sales Manager */}
           {currentPage === "Reports & Analytics" &&

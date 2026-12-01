@@ -1,6 +1,5 @@
 
 const express = require("express");
-
 const router = express.Router();
 
 const {
@@ -13,7 +12,10 @@ const {
   updateLeadFieldSettings,
 } = require("../controllers/companyController");
 
-const { protect, authorize } = require("../middleware/authMiddleware");
+const {
+  protect,
+  authorize,
+} = require("../middleware/authMiddleware");
 
 // ======================================
 // GET LEAD FIELD SETTINGS
@@ -26,7 +28,11 @@ router.get(
   getLeadFieldSettings
 );
 
-// Only Company CEO can update settings
+// ======================================
+// UPDATE LEAD FIELD SETTINGS
+// Only Company CEO
+// ======================================
+
 router.put(
   "/lead-field-settings",
   protect,
@@ -41,9 +47,13 @@ router.put(
 router.use(protect, authorize("super_admin"));
 
 router.post("/", createCompany);
+
 router.get("/", getAllCompanies);
+
 router.get("/:id", getCompanyById);
+
 router.put("/:id", updateCompany);
+
 router.patch("/:id/status", updateCompanyStatus);
 
 module.exports = router;
