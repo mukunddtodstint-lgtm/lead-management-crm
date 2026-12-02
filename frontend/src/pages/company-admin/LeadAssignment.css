@@ -262,3 +262,59 @@
     justify-content: center;
   }
 }
+
+
+.la-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+  color: #555;
+}
+
+.la-selection-info {
+  padding: 12px 15px;
+  margin: 12px 0;
+  border-radius: 8px;
+  background: #fff6e8;
+  color: #80520c;
+  font-size: 13px;
+}
+
+.la-message-error {
+  background: #fff0f0;
+  color: #b42318;
+}
+
+.la-message-success {
+  background: #ecfdf3;
+  color: #027a48;
+}
+
+.la-table-wrapper {
+  overflow-x: auto;
+}
+
+.la-table {
+  min-width: 1100px;
+}
+
+.la-table th,
+.la-table td {
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .la-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .la-search-form {
+    width: 100%;
+  }
+
+  .la-search-form input {
+    min-width: 0;
+  }
+}

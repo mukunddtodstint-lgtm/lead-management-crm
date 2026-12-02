@@ -635,3 +635,202 @@
   }
 }
 
+
+/* ==========================================
+   ALL LEADS DATE FILTERS
+========================================== */
+
+.all-leads-date-filters {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 18px;
+  padding: 20px;
+  margin: 18px 0;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+}
+
+.all-leads-date-section h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  font-size: 14px;
+  color: #20202a;
+}
+
+.all-leads-date-fields {
+  display: flex;
+  gap: 12px;
+}
+
+.all-leads-date-fields > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.all-leads-date-fields label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.all-leads-date-fields input {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 7px;
+  box-sizing: border-box;
+}
+
+.all-leads-date-actions {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 9px;
+}
+
+.all-leads-date-actions button {
+  padding: 10px 14px;
+  border: none;
+  border-radius: 7px;
+  cursor: pointer;
+  background: #980d20;
+  color: white;
+  font-weight: 600;
+}
+
+.all-leads-date-actions button:last-child {
+  background: #f1f2f4;
+  color: #20202a;
+}
+
+/* ==========================================
+   GROUPING
+========================================== */
+
+.all-leads-grouping {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 18px 0;
+}
+
+.all-leads-grouping label {
+  font-weight: 600;
+  color: #20202a;
+}
+
+.all-leads-grouping select {
+  padding: 9px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 7px;
+}
+
+.all-leads-grouping span {
+  margin-left: auto;
+  color: #6b7280;
+  font-size: 13px;
+}
+
+/* ==========================================
+   DATE GROUPS
+========================================== */
+
+.all-leads-date-group {
+  margin-bottom: 24px;
+}
+
+.all-leads-date-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  background: #f8f8fa;
+  border-bottom: 1px solid #e5e7eb;
+  color: #20202a;
+}
+
+.all-leads-date-heading strong {
+  font-size: 14px;
+}
+
+.all-leads-date-heading span {
+  margin-left: auto;
+  font-size: 12px;
+  color: #6b7280;
+  background: #eeeeef;
+  padding: 5px 9px;
+  border-radius: 20px;
+}
+
+.all-leads-date-group table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.all-leads-date-group th,
+.all-leads-date-group td {
+  padding: 12px;
+  text-align: left;
+  border-bottom: 1px solid #eeeeef;
+  white-space: nowrap;
+}
+
+/* ==========================================
+   ASSIGNMENT HISTORY
+========================================== */
+
+.assignment-history-details p {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 9px 0;
+  font-size: 13px;
+}
+
+.assignment-history-details svg {
+  color: #980d20;
+  flex-shrink: 0;
+}
+
+.history-item-card {
+  min-width: 0;
+}
+
+/* ==========================================
+   RESPONSIVE
+========================================== */
+
+@media (max-width: 900px) {
+  .all-leads-date-filters {
+    grid-template-columns: 1fr;
+  }
+
+  .all-leads-date-actions {
+    flex-direction: row;
+  }
+}
+
+@media (max-width: 600px) {
+  .all-leads-date-fields {
+    flex-direction: column;
+  }
+
+  .all-leads-grouping {
+    align-items: flex-start;
+  }
+
+  .all-leads-grouping span {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .all-leads-date-actions {
+    flex-direction: column;
+  }
+}

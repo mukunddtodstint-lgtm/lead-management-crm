@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import api from "../../services/api";
 import FollowUps from "../company-admin/FollowUps";
 import MyActivityHistory from "./MyActivityHistory";
@@ -13,6 +13,8 @@ import {
   PhoneOff,
   CalendarDays,
   ClipboardList,
+  RefreshCw,
+  Filter,
 } from "lucide-react";
 
 // ==========================================
@@ -52,6 +54,77 @@ const getStatusLabel = (status) => {
 };
 
 // ==========================================
+// DATE HELPERS
+// ==========================================
+
+const formatDate = (date, includeTime = false) => {
+  if (!date) return "-";
+
+  const parsedDate = new Date(date);
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    return "-";
+  }
+
+  return parsedDate.toLocaleString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    ...(includeTime
+      ? {
+          hour: "2-digit",
+          minute: "2-digit",
+        }
+      : {}),
+  });
+};
+
+const getDateKey = (date) => {
+  if (!date) return "unknown";
+
+  const parsedDate = new Date(date);
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    return "unknown";
+  }
+
+  const year = parsedDate.getFullYear();
+  const month = String(parsedDate.getMonth() + 1).padStart(2, "0");
+  const day = String(parsedDate.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+};
+
+const getDateGroupLabel = (date) => {
+  if (!date) return "Date not available";
+
+  const parsedDate = new Date(date);
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    return "Date not available";
+  }
+
+  const today = new Date();
+  const yesterday = new Date();
+
+  yesterday.setDate(today.getDate() - 1);
+
+  if (getDateKey(parsedDate) === getDateKey(today)) {
+    return "Today";
+  }
+
+  if (getDateKey(parsedDate) === getDateKey(yesterday)) {
+    return "Yesterday";
+  }
+
+  return parsedDate.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  });
+};
+
+// ==========================================
 // SALES EXECUTIVE DASHBOARD
 // ==========================================
 
@@ -80,6 +153,30 @@ function SalesExecutiveDashboard({ onLogout, user }) {
   const [activeView, setActiveView] = useState("leads");
 
   // ==========================================
+  // DATE FILTER STATES
+  // ==========================================
+
+  const [assignmentDateFrom, setAssignmentDateFrom] = useState("");
+  const [assignmentDateTo, setAssignmentDateTo] = useState("");
+
+  const [importDateFrom, setImportDateFrom] = useState("");
+  const [importDateTo, setImportDateTo] = useState("");
+
+  const [appliedFilters, setAppliedFilters] = useState({
+    assignmentDateFrom: "",
+    assignmentDateTo: "",
+    importDateFrom: "",
+    importDateTo: "",
+  });
+
+  const [groupBy, setGroupBy] = useState("importedAt");
+
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+
+  const limit = 50;
+
+  // ==========================================
   // EXECUTIVE NAME
   // ==========================================
 
@@ -93,17 +190,23 @@ function SalesExecutiveDashboard({ onLogout, user }) {
   // FETCH LEADS, SETTINGS AND STATISTICS
   // ==========================================
 
-  const fetchMyLeads = async () => {
+  const fetchMyLeads = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
+
+      const params = {
+        page,
+        limit,
+        ...appliedFilters,
+      };
 
       const [
         leadsResponse,
         settingsResponse,
         statsResponse,
       ] = await Promise.all([
-        api.get("/leads/my-leads"),
+        api.get("/leads/my-leads", { params }),
         api.get("/companies/lead-field-settings"),
         api.get("/leads/my-stats"),
       ]);
@@ -124,6 +227,10 @@ function SalesExecutiveDashboard({ onLogout, user }) {
 
       setLeads(fetchedLeads);
 
+      setTotalPages(
+        leadsResponse.data?.totalPages || 1
+      );
+
       setLeadStats({
         totalAssigned,
         usedLeads,
@@ -135,10 +242,6 @@ function SalesExecutiveDashboard({ onLogout, user }) {
       setSettings(
         settingsResponse.data?.settings || {}
       );
-
-      console.log("MY LEADS:", fetchedLeads);
-      console.log("LEAD STATS:", stats);
-
     } catch (err) {
       console.error(
         "FETCH LEADS ERROR:",
@@ -152,15 +255,15 @@ function SalesExecutiveDashboard({ onLogout, user }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [page, appliedFilters]);
 
   // ==========================================
-  // INITIAL LOAD
+  // INITIAL LOAD AND FILTER/PAGE REFRESH
   // ==========================================
 
   useEffect(() => {
     fetchMyLeads();
-  }, []);
+  }, [fetchMyLeads]);
 
   // ==========================================
   // VISIBLE LEAD FIELDS
@@ -169,6 +272,107 @@ function SalesExecutiveDashboard({ onLogout, user }) {
   const visibleFields = leadFieldDefinitions.filter(
     (field) => settings[field.key] !== false
   );
+
+  // ==========================================
+  // APPLY DATE FILTERS
+  // ==========================================
+
+  const handleApplyFilters = (e) => {
+    e.preventDefault();
+
+    if (
+      assignmentDateFrom &&
+      assignmentDateTo &&
+      assignmentDateFrom > assignmentDateTo
+    ) {
+      setError(
+        "Assignment Date: From Date cannot be later than To Date."
+      );
+      return;
+    }
+
+    if (
+      importDateFrom &&
+      importDateTo &&
+      importDateFrom > importDateTo
+    ) {
+      setError(
+        "Import Date: From Date cannot be later than To Date."
+      );
+      return;
+    }
+
+    setError("");
+    setSelectedLead(null);
+    setMessage("");
+
+    setPage(1);
+
+    setAppliedFilters({
+      assignmentDateFrom,
+      assignmentDateTo,
+      importDateFrom,
+      importDateTo,
+    });
+  };
+
+  // ==========================================
+  // RESET FILTERS
+  // ==========================================
+
+  const handleResetFilters = () => {
+    setAssignmentDateFrom("");
+    setAssignmentDateTo("");
+    setImportDateFrom("");
+    setImportDateTo("");
+
+    setAppliedFilters({
+      assignmentDateFrom: "",
+      assignmentDateTo: "",
+      importDateFrom: "",
+      importDateTo: "",
+    });
+
+    setSelectedLead(null);
+    setMessage("");
+    setError("");
+    setPage(1);
+  };
+
+  // ==========================================
+  // GROUP LEADS BY IMPORT / ASSIGNMENT DATE
+  // ==========================================
+
+  const groupedLeads = useMemo(() => {
+    const groups = {};
+
+    leads.forEach((lead) => {
+      const dateValue =
+        groupBy === "assignedAt"
+          ? lead.assignedAt
+          : lead.importedAt;
+
+      const key = getDateKey(dateValue);
+
+      if (!groups[key]) {
+        groups[key] = {
+          key,
+          label: getDateGroupLabel(dateValue),
+          date: dateValue,
+          leads: [],
+        };
+      }
+
+      groups[key].leads.push(lead);
+    });
+
+    return Object.values(groups).sort((a, b) => {
+      if (a.key === "unknown") return 1;
+      if (b.key === "unknown") return -1;
+
+      return b.key.localeCompare(a.key);
+    });
+  }, [leads, groupBy]);
 
   // ==========================================
   // OPEN UPDATE FORM
@@ -269,7 +473,6 @@ function SalesExecutiveDashboard({ onLogout, user }) {
         response.data?.message ||
           "Lead updated successfully!"
       );
-
     } catch (err) {
       console.error(
         "LEAD UPDATE ERROR:",
@@ -299,15 +502,15 @@ function SalesExecutiveDashboard({ onLogout, user }) {
   ).length;
 
   const convertedCount = leads.filter(
-  (lead) =>
-    String(lead.status || "").trim().toLowerCase() === "converted"
-).length;
+    (lead) =>
+      String(lead.status || "").trim().toLowerCase() === "converted"
+  ).length;
 
   // ==========================================
   // LOADING SCREEN
   // ==========================================
 
-  if (loading) {
+  if (loading && leads.length === 0) {
     return (
       <div className="sales-dashboard">
         <p>Loading your dashboard...</p>
@@ -381,22 +584,21 @@ function SalesExecutiveDashboard({ onLogout, user }) {
           Follow-ups
         </button>
 
-
         <button
-  className={
-    activeView === "history"
-      ? "sales-view-btn active"
-      : "sales-view-btn"
-  }
-  onClick={() => {
-    setActiveView("history");
-    setSelectedLead(null);
-    setMessage("");
-  }}
->
-  <ClipboardList size={18} />
-  My Activity History
-</button>
+          className={
+            activeView === "history"
+              ? "sales-view-btn active"
+              : "sales-view-btn"
+          }
+          onClick={() => {
+            setActiveView("history");
+            setSelectedLead(null);
+            setMessage("");
+          }}
+        >
+          <ClipboardList size={18} />
+          My Activity History
+        </button>
 
       </div>
 
@@ -406,18 +608,16 @@ function SalesExecutiveDashboard({ onLogout, user }) {
         <FollowUps />
       )}
 
-      {activeView === "history" && (
-  <MyActivityHistory />
-)}
+      {/* ACTIVITY HISTORY */}
 
-      
+      {activeView === "history" && (
+        <MyActivityHistory />
+      )}
 
       {/* MY ASSIGNED LEADS */}
 
       {activeView === "leads" && (
         <>
-
-        
 
           {/* STATISTICS */}
 
@@ -443,25 +643,23 @@ function SalesExecutiveDashboard({ onLogout, user }) {
 
             <div className="sales-stat-card">
               <CheckCircle size={24} />
-              <p>Qualified Leads</p>
+              <p>Qualified Leads (Page)</p>
               <h2>{qualifiedCount}</h2>
             </div>
 
             <div className="sales-stat-card">
               <PhoneOff size={24} />
-              <p>Not Connected</p>
+              <p>Not Connected (Page)</p>
               <h2>{notConnectedCount}</h2>
             </div>
 
-             <div className="sales-stat-card">
-    <CheckCircle size={24} />
-    <p>Converted Leads</p>
-    <h2>{convertedCount}</h2>
-  </div>
+            <div className="sales-stat-card">
+              <CheckCircle size={24} />
+              <p>Converted Leads (Page)</p>
+              <h2>{convertedCount}</h2>
+            </div>
 
           </div>
-
-          
 
           {/* ERROR MESSAGE */}
 
@@ -479,11 +677,149 @@ function SalesExecutiveDashboard({ onLogout, user }) {
             </div>
           )}
 
+          {/* DATE FILTERS */}
+
+          <div className="sales-date-filter-card">
+
+            <div className="sales-filter-heading">
+              <div>
+                <Filter size={19} />
+                <h3>Filter My Assigned Leads</h3>
+              </div>
+
+              <button
+                type="button"
+                className="sales-refresh-btn"
+                onClick={fetchMyLeads}
+                disabled={loading}
+              >
+                <RefreshCw size={15} />
+                Refresh
+              </button>
+            </div>
+
+            <form
+              className="sales-date-filter-form"
+              onSubmit={handleApplyFilters}
+            >
+
+              <div className="sales-date-filter-group">
+                <h4>Assignment Date</h4>
+
+                <div className="sales-date-inputs">
+                  <div>
+                    <label>From Date</label>
+                    <input
+                      type="date"
+                      value={assignmentDateFrom}
+                      onChange={(e) =>
+                        setAssignmentDateFrom(e.target.value)
+                      }
+                    />
+                  </div>
+
+                  <div>
+                    <label>To Date</label>
+                    <input
+                      type="date"
+                      value={assignmentDateTo}
+                      onChange={(e) =>
+                        setAssignmentDateTo(e.target.value)
+                      }
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="sales-date-filter-group">
+                <h4>Import Date</h4>
+
+                <div className="sales-date-inputs">
+                  <div>
+                    <label>From Date</label>
+                    <input
+                      type="date"
+                      value={importDateFrom}
+                      onChange={(e) =>
+                        setImportDateFrom(e.target.value)
+                      }
+                    />
+                  </div>
+
+                  <div>
+                    <label>To Date</label>
+                    <input
+                      type="date"
+                      value={importDateTo}
+                      onChange={(e) =>
+                        setImportDateTo(e.target.value)
+                      }
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="sales-filter-actions">
+                <button
+                  type="submit"
+                  className="sales-btn"
+                  disabled={loading}
+                >
+                  Apply Filters
+                </button>
+
+                <button
+                  type="button"
+                  className="sales-cancel-btn"
+                  onClick={handleResetFilters}
+                  disabled={loading}
+                >
+                  Reset Filters
+                </button>
+              </div>
+
+            </form>
+          </div>
+
+          {/* GROUPING OPTION */}
+
+          <div className="sales-grouping-toolbar">
+
+            <label htmlFor="sales-group-by">
+              Group Leads By:
+            </label>
+
+            <select
+              id="sales-group-by"
+              value={groupBy}
+              onChange={(e) => setGroupBy(e.target.value)}
+            >
+              <option value="importedAt">
+                Import Date
+              </option>
+
+              <option value="assignedAt">
+                Assignment Date
+              </option>
+            </select>
+
+            <span>
+              Showing {leads.length} leads on this page
+            </span>
+
+          </div>
+
           {/* LEADS TABLE */}
 
           <div className="sales-leads-card">
 
-            <h2>My Assigned Leads</h2>
+            <div className="sales-leads-heading">
+              <h2>My Assigned Leads</h2>
+
+              <span>
+                Page {page} of {totalPages}
+              </span>
+            </div>
 
             {leads.length === 0 ? (
 
@@ -491,74 +827,139 @@ function SalesExecutiveDashboard({ onLogout, user }) {
                 <Users size={40} />
                 <h3>No Leads Assigned Yet</h3>
                 <p>
-                  Your assigned leads will appear here.
+                  No currently assigned leads match your selected filters.
                 </p>
               </div>
 
             ) : (
 
-              <div className="sales-table-wrapper">
+              <div className="sales-grouped-leads">
 
-                <table className="sales-table">
+                {groupedLeads.map((group) => (
+                  <div
+                    className="sales-date-group"
+                    key={group.key}
+                  >
 
-                  <thead>
-                    <tr>
+                    <div className="sales-date-group-heading">
+                      <CalendarDays size={17} />
 
-                      {visibleFields.map((field) => (
-                        <th key={field.key}>
-                          {field.label}
-                        </th>
-                      ))}
+                      <h3>{group.label}</h3>
 
-                      <th>Status</th>
-                      <th>Action</th>
+                      <span>
+                        {group.leads.length} Leads
+                      </span>
+                    </div>
 
-                    </tr>
-                  </thead>
+                    <div className="sales-table-wrapper">
 
-                  <tbody>
+                      <table className="sales-table">
 
-                    {leads.map((lead) => (
+                        <thead>
+                          <tr>
 
-                      <tr key={lead._id}>
+                            {visibleFields.map((field) => (
+                              <th key={field.key}>
+                                {field.label}
+                              </th>
+                            ))}
 
-                        {visibleFields.map((field) => (
-                          <td key={field.key}>
-                            {lead.leadData?.[field.key] ?? "-"}
-                          </td>
-                        ))}
+                            <th>Import Date</th>
+                            <th>Assignment Date</th>
+                            <th>Status</th>
+                            <th>Action</th>
 
-                        <td>
-                          <span
-                            className={`sales-status ${
-                              lead.status || "new"
-                            }`}
-                          >
-                            {getStatusLabel(lead.status)}
-                          </span>
-                        </td>
+                          </tr>
+                        </thead>
 
-                        <td>
-                          <button
-                            className="sales-btn"
-                            onClick={() =>
-                              openUpdateForm(lead)
-                            }
-                          >
-                            Update Lead
-                          </button>
-                        </td>
+                        <tbody>
 
-                      </tr>
+                          {group.leads.map((lead) => (
+                            <tr key={lead._id}>
 
-                    ))}
+                              {visibleFields.map((field) => (
+                                <td key={field.key}>
+                                  {lead.leadData?.[field.key] ?? "-"}
+                                </td>
+                              ))}
 
-                  </tbody>
+                              <td>
+                                {formatDate(lead.importedAt)}
+                              </td>
 
-                </table>
+                              <td>
+                                {formatDate(lead.assignedAt)}
+                              </td>
+
+                              <td>
+                                <span
+                                  className={`sales-status ${
+                                    lead.status || "new"
+                                  }`}
+                                >
+                                  {getStatusLabel(lead.status)}
+                                </span>
+                              </td>
+
+                              <td>
+                                <button
+                                  className="sales-btn"
+                                  onClick={() =>
+                                    openUpdateForm(lead)
+                                  }
+                                >
+                                  Update Lead
+                                </button>
+                              </td>
+
+                            </tr>
+                          ))}
+
+                        </tbody>
+
+                      </table>
+
+                    </div>
+
+                  </div>
+                ))}
 
               </div>
 
+            )}
+
+            {/* PAGINATION */}
+
+            {totalPages > 1 && (
+              <div className="sales-pagination">
+
+                <button
+                  type="button"
+                  disabled={page <= 1 || loading}
+                  onClick={() => {
+                    setSelectedLead(null);
+                    setPage((previous) => previous - 1);
+                  }}
+                >
+                  Previous
+                </button>
+
+                <span>
+                  Page {page} of {totalPages}
+                </span>
+
+                <button
+                  type="button"
+                  disabled={page >= totalPages || loading}
+                  onClick={() => {
+                    setSelectedLead(null);
+                    setPage((previous) => previous + 1);
+                  }}
+                >
+                  Next
+                </button>
+
+              </div>
             )}
 
           </div>
