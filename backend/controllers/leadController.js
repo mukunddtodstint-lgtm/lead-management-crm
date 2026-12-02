@@ -1,8 +1,6 @@
-
 const Lead = require("../models/Lead");
 const User = require("../models/user");
 const Company = require("../models/company");
-const GoogleSheet = require("../models/GoogleSheet");
 const LeadAssignmentHistory = require("../models/LeadAssignmentHistory");
 const mongoose = require("mongoose");
 
@@ -32,23 +30,45 @@ const validateLeadIds = (leadIds) =>
   leadIds.length > 0 &&
   leadIds.every((id) => mongoose.Types.ObjectId.isValid(id));
 
-const getLatestBatchFilter = async (companyId) => {
-  const sheets = await GoogleSheet.find({
-    companyId,
-    status: "active",
-    latestImportBatchId: { $ne: null },
-  })
-    .select("_id latestImportBatchId")
-    .lean();
+// Build independent date filters from YYYY-MM-DD query parameters.
+// The To Date is inclusive (implemented as the next day's exclusive boundary).
+const buildDateFilter = (from, to) => {
+  const range = {};
 
-  if (!sheets.length) return { _id: null };
+  const parseDate = (value, isEnd = false) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value))) return null;
 
-  return {
-    $or: sheets.map((sheet) => ({
-      googleSheetId: sheet._id,
-      importBatchId: sheet.latestImportBatchId,
-    })),
+    const [year, month, day] = String(value).split("-").map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+
+    // Reject impossible calendar dates such as 2026-02-31.
+    if (
+      date.getUTCFullYear() !== year ||
+      date.getUTCMonth() !== month - 1 ||
+      date.getUTCDate() !== day
+    ) return null;
+
+    if (isEnd) date.setUTCDate(date.getUTCDate() + 1);
+    return date;
   };
+
+  if (from) {
+    const start = parseDate(from);
+    if (!start) return { error: "Invalid From Date. Use YYYY-MM-DD." };
+    range.$gte = start;
+  }
+
+  if (to) {
+    const end = parseDate(to, true);
+    if (!end) return { error: "Invalid To Date. Use YYYY-MM-DD." };
+    range.$lt = end;
+  }
+
+  if (range.$gte && range.$lt && range.$gte >= range.$lt) {
+    return { error: "From Date cannot be after To Date." };
+  }
+
+  return Object.keys(range).length ? range : null;
 };
 
 const getCompanyFieldSettings = async (companyId) => {
@@ -129,14 +149,35 @@ const getCompanyLeads = async (req, res) => {
     const pageNumber = Math.max(1, Number(page) || 1);
     const pageSize = Math.min(100, Math.max(1, Number(limit) || 20));
 
-    const latestBatchFilter = await getLatestBatchFilter(
-      req.user.companyId
-    );
-
+    // Sales Manager can view leads from every import batch.
     const conditions = [
       { companyId: req.user.companyId },
-      latestBatchFilter,
     ];
+
+    const assignedDateFilter = buildDateFilter(
+      req.query.assignedDateFrom,
+      req.query.assignedDateTo
+    );
+
+    const importDateFilter = buildDateFilter(
+      req.query.importDateFrom,
+      req.query.importDateTo
+    );
+
+    if (assignedDateFilter?.error || importDateFilter?.error) {
+      return res.status(400).json({
+        success: false,
+        message: assignedDateFilter?.error || importDateFilter?.error,
+      });
+    }
+
+    if (assignedDateFilter) {
+      conditions.push({ assignedAt: assignedDateFilter });
+    }
+
+    if (importDateFilter) {
+      conditions.push({ importedAt: importDateFilter });
+    }
 
     if (status) {
       const allowedStatuses = [
@@ -174,6 +215,7 @@ const getCompanyLeads = async (req, res) => {
     }
 
     const filter = { $and: conditions };
+
     const totalLeads = await Lead.countDocuments(filter);
 
     const leads = await Lead.find(filter)
@@ -193,6 +235,7 @@ const getCompanyLeads = async (req, res) => {
     });
   } catch (error) {
     console.error("Get Company Leads Error:", error);
+
     return res.status(500).json({
       success: false,
       message: "Unable to fetch leads.",
@@ -207,6 +250,7 @@ const getCompanyLeads = async (req, res) => {
 const assignLeads = async (req, res) => {
   try {
     const { leadIds, employeeId } = req.body;
+
     const companyId = req.user.companyId;
     const managerId = req.user.userId;
 
@@ -230,17 +274,11 @@ const assignLeads = async (req, res) => {
       });
     }
 
-    const latestBatchFilter = await getLatestBatchFilter(companyId);
-
+    // Allow assigning unassigned leads from any import batch.
     const eligibleLeads = await Lead.find({
-      $and: [
-        {
-          _id: { $in: leadIds },
-          companyId,
-          assignedTo: null,
-        },
-        latestBatchFilter,
-      ],
+      _id: { $in: leadIds },
+      companyId,
+      assignedTo: null,
     }).select("_id");
 
     let assignedCount = 0;
@@ -279,7 +317,6 @@ const assignLeads = async (req, res) => {
 
         assignedCount++;
       } catch (historyError) {
-        // Do not hide audit-write failures in server logs.
         console.error("Assignment audit save failed:", historyError);
         errors.push(String(lead._id));
       }
@@ -294,6 +331,7 @@ const assignLeads = async (req, res) => {
     });
   } catch (error) {
     console.error("Assign Leads Error:", error);
+
     return res.status(500).json({
       success: false,
       message: "Unable to assign leads.",
@@ -309,6 +347,7 @@ const assignLeads = async (req, res) => {
 const unassignLeads = async (req, res) => {
   try {
     const { leadIds } = req.body;
+
     const companyId = req.user.companyId;
     const managerId = req.user.userId;
 
@@ -319,17 +358,11 @@ const unassignLeads = async (req, res) => {
       });
     }
 
-    const latestBatchFilter = await getLatestBatchFilter(companyId);
-
+    // Allow unassigning leads from any import batch.
     const assignedLeads = await Lead.find({
-      $and: [
-        {
-          _id: { $in: leadIds },
-          companyId,
-          assignedTo: { $ne: null },
-        },
-        latestBatchFilter,
-      ],
+      _id: { $in: leadIds },
+      companyId,
+      assignedTo: { $ne: null },
     }).select("_id assignedTo");
 
     let unassignedCount = 0;
@@ -383,6 +416,7 @@ const unassignLeads = async (req, res) => {
     });
   } catch (error) {
     console.error("Unassign Leads Error:", error);
+
     return res.status(500).json({
       success: false,
       message: "Unable to unassign leads.",
@@ -398,6 +432,7 @@ const unassignLeads = async (req, res) => {
 const reassignLeads = async (req, res) => {
   try {
     const { leadIds, employeeId } = req.body;
+
     const companyId = req.user.companyId;
     const managerId = req.user.userId;
 
@@ -421,17 +456,11 @@ const reassignLeads = async (req, res) => {
       });
     }
 
-    const latestBatchFilter = await getLatestBatchFilter(companyId);
-
+    // Allow reassigning leads from any import batch.
     const assignedLeads = await Lead.find({
-      $and: [
-        {
-          _id: { $in: leadIds },
-          companyId,
-          assignedTo: { $ne: null },
-        },
-        latestBatchFilter,
-      ],
+      _id: { $in: leadIds },
+      companyId,
+      assignedTo: { $ne: null },
     }).select("_id assignedTo");
 
     let reassignedCount = 0;
@@ -490,6 +519,7 @@ const reassignLeads = async (req, res) => {
     });
   } catch (error) {
     console.error("Reassign Leads Error:", error);
+
     return res.status(500).json({
       success: false,
       message: "Unable to reassign leads.",
@@ -518,8 +548,34 @@ const getMyLeads = async (req, res) => {
 
     const filter = {
       companyId: req.user.companyId,
+      // Executives see only leads currently assigned to their own account.
       assignedTo: req.user.userId,
     };
+
+    const assignedDateFilter = buildDateFilter(
+      req.query.assignedDateFrom,
+      req.query.assignedDateTo
+    );
+
+    const importDateFilter = buildDateFilter(
+      req.query.importDateFrom,
+      req.query.importDateTo
+    );
+
+    if (assignedDateFilter?.error || importDateFilter?.error) {
+      return res.status(400).json({
+        success: false,
+        message: assignedDateFilter?.error || importDateFilter?.error,
+      });
+    }
+
+    if (assignedDateFilter) {
+      filter.assignedAt = assignedDateFilter;
+    }
+
+    if (importDateFilter) {
+      filter.importedAt = importDateFilter;
+    }
 
     if (status) {
       const allowedStatuses = [
@@ -584,6 +640,7 @@ const getMyLeads = async (req, res) => {
     });
   } catch (error) {
     console.error("Get My Leads Error:", error);
+
     return res.status(500).json({
       success: false,
       message: "Unable to fetch your assigned leads.",
@@ -604,6 +661,7 @@ const getMyLeadStats = async (req, res) => {
 
     const [totalAssigned, usedLeads] = await Promise.all([
       Lead.countDocuments(baseFilter),
+
       Lead.countDocuments({
         ...baseFilter,
         $or: [
@@ -625,6 +683,7 @@ const getMyLeadStats = async (req, res) => {
     });
   } catch (error) {
     console.error("Get My Lead Stats Error:", error);
+
     return res.status(500).json({
       success: false,
       message: "Unable to fetch lead statistics.",
@@ -717,14 +776,18 @@ const updateMyLead = async (req, res) => {
 
     const now = new Date();
 
-    if (!lead.firstWorkedAt) lead.firstWorkedAt = now;
+    if (!lead.firstWorkedAt) {
+      lead.firstWorkedAt = now;
+    }
 
     lead.status = rawStatus;
     lead.remarks = remarks;
     lead.nextFollowUpDate = followUpDate;
 
     if (rawStatus === "converted") {
-      if (!lead.convertedAt) lead.convertedAt = now;
+      if (!lead.convertedAt) {
+        lead.convertedAt = now;
+      }
     } else {
       lead.convertedAt = null;
     }
@@ -834,6 +897,7 @@ const getLeadHistory = async (req, res) => {
     });
   } catch (error) {
     console.error("Get Lead History Error:", error);
+
     return res.status(500).json({
       success: false,
       message: "Unable to fetch lead history.",
